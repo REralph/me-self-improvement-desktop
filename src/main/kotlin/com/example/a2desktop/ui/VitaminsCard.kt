@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -74,15 +75,12 @@ import com.example.a2desktop.logic.openSlot
 import com.example.a2desktop.logic.softgelWeekdays
 import com.example.a2desktop.logic.weeklyAverageVitaminD
 import com.example.a2desktop.logic.weeklyAverageZinc
-import com.example.a2desktop.theme.GlassCard
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import androidx.compose.animation.animateContentSize
-import androidx.compose.runtime.LaunchedEffect
 
-private val vitaminDayFmt = DateTimeFormatter.ofPattern("EEE d MMM")
 
 /** The colour of the vitamin markers on the Calendar's days: outlined, so they can't be mistaken for the filled skin-care letters. */
 internal val VitaminInk = Color(0xFFE6E6F0)
@@ -177,8 +175,6 @@ fun VitaminsCard(
     prefs: CardPrefsStore = remember { CardPrefsStore(null, cardsStartExpanded()) },
     // What the settings window's Skin care part works on (the same store the Skin care card uses).
     skin: SkinCareStore = remember { SkinCareStore() },
-    // Goes up by one each time the card should fold itself down (the month wheel came up between this card and the Skin care, 2026-11-29): the card then stays minimised until it is opened again.
-    minimiseSignal: Int = 0,
 ) {
     val settings = vitamins.settings
     val zinc = remember(today, settings, vitamins.marks, vitamins.trackedFrom, vitamins.tickFrom) { vitamins.zincPlan(today) }
@@ -192,23 +188,20 @@ fun VitaminsCard(
     val myDoses = remember(selected, mine.items) { customDosesOn(mine.items, selected) }
     // The safety check counts what is scheduled (the tablets in the plan, and what was added), not what was ticked.
     val checks = remember(entries, mine.items, selected) { combinedChecks(entries.map { it.line }, mine.items, selected) }
-    // Minimised (a row of names for the part of the day still to take) until the arrow is pressed, unless the settings say full size always.
+    // Minimised (a row of names for the part of the day still to take) until the arrow is pressed, unless the settings say full size always — and another day than today picked always shows the whole list, so
+    // what was taken on it is in sight (2026-12-13).
     var opened by remember { mutableStateOf(false) }
-    LaunchedEffect(minimiseSignal) { if (minimiseSignal > 0) opened = false }
-    val expanded = prefs.fullSize || opened
+    val expanded = prefs.fullSize || opened || selected != today
     var showSettings by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf<InfoTarget?>(null) }
     val colors = MaterialTheme.colorScheme
 
-    GlassCard(modifier = Modifier.fillMaxWidth().animateContentSize().devRef("1.8", "Supplements card"), contentPadding = 14.dp) {
-        CardTitle("💊 Supplements") {
-            Text(
-                if (selected == today) "TODAY" else selected.format(vitaminDayFmt),
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.primary,
-                fontWeight = FontWeight.Bold,
-            )
-            if (!prefs.fullSize) {
+    OpenSection(modifier = Modifier.fillMaxWidth().animateContentSize().devRef("1.8", "Supplements card"), sidePadding = 0.dp, verticalPadding = LEFT_CARD_PADDING_DP.dp) {
+        // The card says nothing about which day it is on (2026-12-09): that is the header above the whole column (PC1.19).
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle("Supplements")
+            Spacer(Modifier.weight(1f))
+            if (!prefs.fullSize && selected == today) {
                 ExpandToggle(expanded, if (expanded) "Fold the list down to one row" else "Show every supplement", modifier = Modifier.padding(start = 8.dp).devRef("1.8.12", "Supplements expand button")) { opened = !opened }
             }
             // THE settings button — the same gear as on the Skin care card (it was a "+" that added a supplement; adding is in the settings window now).
@@ -218,7 +211,8 @@ fun VitaminsCard(
             }
         }
 
-        if (expanded) Column(modifier = Modifier.fillMaxWidth().devRef("1.8.1", "What to take and when"), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+
+        if (expanded) Column(modifier = Modifier.fillMaxWidth().devRef("1.8.1", "What to take and when"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Slot.entries.forEach { slot ->
                 val inSlot = entries.filter { it.supplement.slot == slot && it.state.isOnTheDay }
                 val myInSlot = myDoses.filter { it.slot == slot }
@@ -233,9 +227,9 @@ fun VitaminsCard(
                             style = MaterialTheme.typography.labelSmall,
                             color = slot.tint(),
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.width(72.dp).padding(top = 5.dp),
+                            modifier = Modifier.width(62.dp).padding(top = 5.dp),
                         )
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(modifier = Modifier.weight(1f)) {
                             inSlot.forEach { entry ->
                                 val notTaken = entry.state == DoseState.NOT_TAKEN
                                 SupplementRow(
@@ -253,6 +247,7 @@ fun VitaminsCard(
                                         NeonTick(
                                             done = entry.state == DoseState.TAKEN,
                                             presumed = entry.state == DoseState.PRESUMED,
+                                            idle = SUPPLEMENT_IDLE_TICK,
                                             tip = tickTip(entry.state),
                                             modifier = Modifier.devRef("1.8.1.${entry.supplement.tickNumber()}", "${entry.supplement.short} tick"),
                                         ) { vitamins.setMark(selected, entry.supplement, if (entry.state == DoseState.TAKEN) null else true) }
@@ -279,6 +274,7 @@ fun VitaminsCard(
                                         NeonTick(
                                             done = state == DoseState.TAKEN,
                                             presumed = false,
+                                            idle = SUPPLEMENT_IDLE_TICK,
                                             tip = tickTip(state),
                                             modifier = Modifier.devRef("1.8.1.$doseRef", "${dose.rowText} tick"),
                                         ) { mine.setTaken(selected, dose, state != DoseState.TAKEN) }
@@ -327,14 +323,15 @@ internal fun addedRefNumber(id: String): Int = (if (id.startsWith("p")) 200 else
 internal fun keepUnitsTogether(name: String): String = name.replace(Regex("(\\d) (IU|mg|µg|g)\\b"), "$1" + NO_BREAK_SPACE + "$2")
 
 /**
- * One supplement's row on the card: its name at the left (a long one wraps rather than squeezing what is beside it), then the "!" and, when the day can be ticked,
- * the ✓ ([tick]) at the right end — so the "!" sits between the name and the tick. [extra] is what it is taken WITH (the creatine's morning shot ...): a small
+ * One supplement's row on the card: the "!" at the left (2026-12-13: press just beside the name for what it is), its name (a long one wraps rather than squeezing what is beside it) and, when the day can be ticked,
+ * the ✓ ([tick]) at the right end, green (dim until it is taken). [extra] is what it is taken WITH (the creatine's morning shot ...): a small
  * dim line under the name (see [alongsideLine]: "with ..." or a labelled line as written), nothing when blank.
  */
 @Composable
 private fun SupplementRow(name: String, dim: Boolean, infoTip: String, infoRef: String, infoName: String, onInfo: () -> Unit, extra: String = "", points: Int? = null, pointsRef: String = "", tick: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+        InfoButton(tip = infoTip, modifier = Modifier.devRef(infoRef, infoName), onClick = onInfo)
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 keepUnitsTogether(name),
@@ -345,7 +342,6 @@ private fun SupplementRow(name: String, dim: Boolean, infoTip: String, infoRef: 
             if (extra.isNotBlank()) Text(alongsideLine(extra), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         }
         if (points != null) PointsTag(points, Modifier.devRef(pointsRef, "$name points"))
-        InfoButton(tip = infoTip, modifier = Modifier.devRef(infoRef, infoName), onClick = onInfo)
         tick()
     }
 }
@@ -356,7 +352,7 @@ private fun SupplementRow(name: String, dim: Boolean, infoTip: String, infoRef: 
  * The ✓ is drawn as strokes, so it looks the same whatever fonts the PC has; the pressable area is the same 24 dp square the round tick had.
  */
 @Composable
-internal fun NeonTick(done: Boolean, presumed: Boolean, tip: String, modifier: Modifier = Modifier, small: Boolean = false, onClick: () -> Unit) {
+internal fun NeonTick(done: Boolean, presumed: Boolean, tip: String, modifier: Modifier = Modifier, small: Boolean = false, idle: Color = IDLE_TICK, onClick: () -> Unit) {
     Tip(tip) {
         Box(
             modifier = modifier
@@ -366,10 +362,14 @@ internal fun NeonTick(done: Boolean, presumed: Boolean, tip: String, modifier: M
             contentAlignment = Alignment.Center,
         ) {
             // [small] draws the ✓ at 12 dp instead of 15 (the pressable 24 dp square is the same, so the ticks stay in a straight line).
-            NeonCheck(done = done, presumed = presumed, size = if (small) 12.dp else 15.dp)
+            NeonCheck(done = done, presumed = presumed, size = if (small) 12.dp else 15.dp, idle = idle)
         }
     }
 }
+
+/** The ✓ not ticked yet: a dim white; a dim green on the supplements (2026-12-13: "a green neon tick on the right of each one"). */
+internal val IDLE_TICK = Color.White.copy(alpha = 0.32f)
+internal val SUPPLEMENT_IDLE_TICK = Color(0xFF39FF14).copy(alpha = 0.4f)
 
 /** How long the ✓ takes to draw itself when it is ticked (and to fade out when it is taken back), in milliseconds. */
 internal const val TICK_ANIMATION_MS = 260
@@ -379,7 +379,7 @@ internal const val TICK_ANIMATION_MS = 260
  * tick is made (and runs back out when it is taken back). A ✓ that is already ticked when it first appears is simply there. Drawn as strokes, so it looks the same whatever fonts the PC has.
  */
 @Composable
-internal fun NeonCheck(done: Boolean, presumed: Boolean, size: Dp, modifier: Modifier = Modifier) {
+internal fun NeonCheck(done: Boolean, presumed: Boolean, size: Dp, modifier: Modifier = Modifier, idle: Color = IDLE_TICK) {
     val progress by animateFloatAsState(if (done) 1f else 0f, tween(TICK_ANIMATION_MS, easing = FastOutSlowInEasing), label = "tick")
     Canvas(modifier.size(size)) {
         val w = this.size.width
@@ -387,7 +387,7 @@ internal fun NeonCheck(done: Boolean, presumed: Boolean, size: Dp, modifier: Mod
         val check = Path().apply { moveTo(w * 0.05f, h * 0.55f); lineTo(w * 0.38f, h * 0.88f); lineTo(w * 0.95f, h * 0.15f) }
         fun line(path: Path, color: Color, width: Float) = drawPath(path, color, style = Stroke(width = width.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         // Underneath: what it is until it is ticked.
-        if (progress < 1f) line(check, if (presumed) GoodColor.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.32f), 2f)
+        if (progress < 1f) line(check, if (presumed) GoodColor.copy(alpha = 0.75f) else idle, 2f)
         if (progress > 0f) {
             val drawn = Path().also { target -> PathMeasure().also { it.setPath(check, false); it.getSegment(0f, it.length * progress, target, true) } }
             // The glow: wider and wider strokes, fainter and fainter, under the bright core.
@@ -444,17 +444,15 @@ private fun SupplementStrip(slot: Slot?, items: List<StripItem>, tickable: Boole
 private fun SupplementChip(item: StripItem, tickable: Boolean) {
     val colors = MaterialTheme.colorScheme
     val taken = item.state == DoseState.TAKEN
-    val shape = RoundedCornerShape(14.dp)
+    // No box round it (2026-12-14): its name, its points and its tick.
     Row(
         modifier = Modifier
-            .clip(shape)
-            .background(if (taken) NeonGreen.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.07f))
-            .border(1.dp, if (taken) NeonGreen.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.12f), shape)
+            .clip(RoundedCornerShape(6.dp))
             .then(if (tickable) Modifier.clickable(onClick = item.onToggle) else Modifier)
-            .padding(start = 10.dp, end = if (tickable) 6.dp else 10.dp, top = 4.dp, bottom = 4.dp)
+            .padding(end = 4.dp, top = 2.dp, bottom = 2.dp)
             .devRef(item.ref, "${item.name} button"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
             keepUnitsTogether(item.name),
@@ -465,7 +463,7 @@ private fun SupplementChip(item: StripItem, tickable: Boolean) {
             softWrap = false,
         )
         item.points?.let { PointsTag(it) }
-        if (tickable) NeonCheck(done = taken, presumed = item.state == DoseState.PRESUMED, size = 14.dp)
+        if (tickable) NeonCheck(done = taken, presumed = item.state == DoseState.PRESUMED, size = 14.dp, idle = SUPPLEMENT_IDLE_TICK)
     }
 }
 

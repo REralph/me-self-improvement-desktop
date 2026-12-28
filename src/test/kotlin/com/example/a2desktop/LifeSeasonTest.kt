@@ -10,15 +10,15 @@ import com.example.a2desktop.ui.LIFE_SPIRAL_ARMS
 import com.example.a2desktop.ui.drawLifeBlock
 import com.example.a2desktop.ui.lifeSpiralArms
 import com.example.a2desktop.ui.seasonTint
+import com.example.a2desktop.ui.seasonTone
 import java.awt.image.BufferedImage
 import java.time.LocalDate
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The Life grid's seasons (which season each month is in) and how a block of the grid is painted: neon squares on season bands. */
+/** The Life grid's seasons (which season each month is in) and how a block of the grid is painted: red neon squares for what is done, toned season squares for what is ahead. */
 class LifeSeasonTest {
     private fun d(y: Int, m: Int, day: Int) = LocalDate.of(y, m, day)
 
@@ -83,7 +83,7 @@ class LifeSeasonTest {
         val image = block(today)
         // Months 0..29 are completed: a red frame (22% of the square's side, 6 px of 28) right into its corners, and inside it a window that is blackish, not red.
         // (A circle of the same size would leave the corners empty, with only the red glow there, which is much paler: red about 150 against 210 for the frame.)
-        fun solidRed(x: Int, y: Int) = image.r(x, y) > 190 && image.g(x, y) < 100 && image.b(x, y) < 100
+        fun solidRed(x: Int, y: Int) = image.r(x, y) > 175 && image.g(x, y) < 100 && image.b(x, y) < 105
         for (index in listOf(3, 14, 29)) {
             val left = (index % 12) * 40 + 6
             val top = (index / 12) * 40 + 6
@@ -122,7 +122,7 @@ class LifeSeasonTest {
         val total = quarters.sum()
         assertTrue(total in 40..300, "the spiral's arms are red lines, not a solid body (and not missing): $total red pixels of 900 in the window, by quarter $quarters")
         assertTrue(quarters.max() <= quarters.min() * 1.6 + 6, "four arms turned a quarter from each other: the four quarters have alike amounts of red $quarters")
-        assertTrue(image.r(cx, cy) > 200 && image.g(cx, cy) > 120, "a bright core at the centre: (${image.r(cx, cy)}, ${image.g(cx, cy)}, ${image.b(cx, cy)})")
+        assertTrue(image.r(cx, cy) > 200 && image.g(cx, cy) < 120, "a lighter red core at the centre, not a white one: (${image.r(cx, cy)}, ${image.g(cx, cy)}, ${image.b(cx, cy)})")
         // Between the arms the window is dark.
         assertTrue((0 until 4).any { q -> image.r(cx - 14 + (q % 2) * 27, cy - 14 + (q / 2) * 27) < 60 }, "the corners of the window are dark")
     }
@@ -149,13 +149,13 @@ class LifeSeasonTest {
         assertEquals(7, lifeSpiralArms(steps = 6)[0].size)
     }
 
-    @Test fun theSeasonColoursAreTwentyPercentDarkerThanTheyWere() {
-        val before = mapOf(Season.WINTER to 0x1E4478, Season.SPRING to 0x1F6138, Season.SUMMER to 0x7A6210, Season.AUTUMN to 0x80381A)
-        for ((season, rgb) in before) {
-            val tint = seasonTint(season)
-            val old = listOf((rgb shr 16) and 0xFF, (rgb shr 8) and 0xFF, rgb and 0xFF)
-            val now = listOf(tint.red, tint.green, tint.blue).map { (it * 255f).roundToInt() }
-            old.zip(now).forEach { (o, n) -> assertTrue(abs(n - o * 0.8) <= 1.0, "$season: $o -> $n should be about 80% of it") }
+    @Test fun theSeasonColoursAreTonedDownWithNoNeonAndNoWhiteInThem() {
+        for (season in Season.entries) {
+            val tone = seasonTone(season).let { listOf(it.red, it.green, it.blue).map { c -> (c * 255f).toInt() } }
+            val band = seasonTint(season).let { listOf(it.red, it.green, it.blue).map { c -> (c * 255f).toInt() } }
+            assertTrue(tone.max() <= 0x80, "$season: a soft colour, nothing bright: $tone")
+            assertTrue(tone.max() - tone.min() >= 30, "$season: still its own colour, not a grey: $tone")
+            assertTrue(band.max() <= 0x28 && band.sum() < tone.sum() / 2, "$season: the band behind is far darker than the square: $band against $tone")
         }
     }
 
@@ -165,8 +165,8 @@ class LifeSeasonTest {
         val ahead = block(dob.plusDays(1))
         // (Points in the gaps: beside the squares, between two of them and above them, where only the band can be.)
         for ((x, y) in listOf(3 * 40 to 20, 3 * 40 - 3 to 20, 3 * 40 + 3 to 20, 100 to 4, 140 to 4)) {
-            assertTrue(done.g(x, y) < 50, "completed: no spring green at ($x, $y): (${done.r(x, y)}, ${done.g(x, y)}, ${done.b(x, y)})")
-            assertTrue(ahead.g(x, y) > 60, "still ahead: the spring band is behind it at ($x, $y): (${ahead.r(x, y)}, ${ahead.g(x, y)}, ${ahead.b(x, y)})")
+            assertTrue(!(done.g(x, y) > 22 && done.g(x, y) > done.r(x, y)), "completed: no spring green at ($x, $y): (${done.r(x, y)}, ${done.g(x, y)}, ${done.b(x, y)})")
+            assertTrue(near(ahead, x, y, seasonTint(Season.SPRING), 6), "still ahead: the spring band is behind it at ($x, $y): (${ahead.r(x, y)}, ${ahead.g(x, y)}, ${ahead.b(x, y)})")
         }
     }
 
@@ -186,35 +186,27 @@ class LifeSeasonTest {
         assertTrue(gap > 80, "the blue behind shows between the squares, no band over it: $gap")
     }
 
-    @Test fun aMonthStillAheadIsAWhiteSquareOutlineWithTheSeasonShowingInsideIt() {
+    @Test fun aMonthStillAheadIsAFlatSquareOfItsSeasonsTonedColourWithNoWhiteAndNoGlow() {
         val image = block(today)
-        val index = 40 // May 2003: spring
+        val index = 52 // May 2004: spring, two rows clear of the red months (whose glow reaches into the row under them)
         val left = (index % 12) * 40 + 6
         val top = (index / 12) * 40 + 6
-        // The outline is white on all four sides ...
-        assertTrue(isWhite(image, left + 14, top) || isWhite(image, left + 14, top + 1), "top edge")
-        assertTrue(isWhite(image, left + 14, top + 27) || isWhite(image, left + 14, top + 26), "bottom edge")
-        assertTrue(isWhite(image, left, top + 14) || isWhite(image, left + 1, top + 14), "left edge")
-        assertTrue(isWhite(image, left + 27, top + 14) || isWhite(image, left + 26, top + 14), "right edge")
-        // ... and it is square: as wide as it is tall.
-        val y = top + 14
-        val x = left + 14
-        val xs = (left - 5..left + 33).filter { isWhite(image, it, y) }
-        val ys = (top - 5..top + 33).filter { isWhite(image, x, it) }
-        assertTrue(abs((xs.max() - xs.min()) - (ys.max() - ys.min())) <= 2, "width ${xs.max() - xs.min()} vs height ${ys.max() - ys.min()}")
-        assertTrue(abs((xs.max() - xs.min()) - 27) <= 3, "the square is about 28 px wide, was ${xs.max() - xs.min() + 1}")
-        // In the gap between it and its neighbour is the season's colour (spring) at full strength; inside it the middle is blackish — the same
-        // colour, but almost none of it showing (30%), neither black nor red nor the green of the band.
-        assertTrue(near(image, left - 6, top + 14, seasonTint(Season.SPRING), 50), "in the gap to the square on its left")
-        val middle = image.r(left + 14, top + 14) + image.g(left + 14, top + 14) + image.b(left + 14, top + 14)
-        val band = seasonTint(Season.SPRING).let { ((it.red + it.green + it.blue) * 255f).toInt() }
-        assertTrue(middle < band * 0.5 && middle > band * 0.1, "the middle is blackish but not black: $middle against the band's $band")
-        assertEquals(Season.SPRING, nearestSeason(image, left + 14, top + 14), "still the season's hue, just dark")
+        val tone = seasonTone(Season.SPRING)
+        // The whole square, edges and middle alike (only its rounded corners aside), is the one soft colour ...
+        for (y in listOf(1, 3, 8, 14, 20, 25, 26)) for (x in listOf(5, 9, 14, 19, 22)) {
+            assertTrue(near(image, left + x, top + y, tone, 4), "at ($x, $y) of the square: (${image.r(left + x, top + y)}, ${image.g(left + x, top + y)}, ${image.b(left + x, top + y)})")
+        }
+        // ... there is no white anywhere in its slot ...
+        for (y in top - 6 until top + 34) for (x in left - 6 until left + 34) assertTrue(!isWhite(image, x, y), "white at ($x, $y)")
+        // ... and in the gap round it there is only the band, with no light spilling out of the square.
+        for ((x, y) in listOf(left - 3 to top + 14, left + 31 to top + 14, left + 14 to top - 2, left + 14 to top + 30)) {
+            assertTrue(near(image, x, y, seasonTint(Season.SPRING), 4), "the band at ($x, $y): (${image.r(x, y)}, ${image.g(x, y)}, ${image.b(x, y)})")
+        }
     }
 
     /**
-     * Which season's background colour a pixel is closest to, by hue. The squares' white haze lightens the band next to them, which changes
-     * how pale a colour is but not which colour it is — mixing with white leaves the hue alone.
+     * Which season's background colour a pixel is closest to, by hue. (By hue, so that the red glow of a neighbouring done month, faint
+     * out here, would not change which season it is.)
      */
     private fun nearestSeason(image: BufferedImage, x: Int, y: Int): Season {
         fun hue(r: Int, g: Int, b: Int) = java.awt.Color.RGBtoHSB(r, g, b, null)[0]
@@ -238,10 +230,10 @@ class LifeSeasonTest {
         assertEquals(Season.entries.toSet(), (0 until 12).map { nearestSeason(image, it * 40 + 20, y) }.toSet())
         // Neighbours in the same season are one continuous band (no seam between March and April) ...
         assertEquals(Season.SPRING, nearestSeason(image, 3 * 40, y), "between March and April")
-        assertTrue(image.r(3 * 40, y) + image.g(3 * 40, y) + image.b(3 * 40, y) > 150, "between March and April it is still the band, not a gap")
+        assertTrue(near(image, 3 * 40, y, seasonTint(Season.SPRING), 6), "between March and April it is still the band, not a gap")
         // ... and a season change leaves a thin dark seam (between May and June).
         val seam = image.r(5 * 40, y) + image.g(5 * 40, y) + image.b(5 * 40, y)
-        assertTrue(seam < 120, "between May and June the pixel is nearly black, sum $seam")
+        assertTrue(seam < 30, "between May and June the pixel is nearly black, sum $seam")
     }
 
     @Test fun theMonthInProgressIsARedOutlineWithAFaintRedFillOverItsSeason() {
@@ -253,7 +245,7 @@ class LifeSeasonTest {
         val g = image.g(left + 14, top + 14)
         assertTrue(r > g + 50, "the middle is red-tinted: r=$r g=$g")
         assertTrue(g < 40, "and blackish, with almost none of the summer band showing through: g=$g")
-        assertTrue(image.r(left + 14, top) > 200 && image.g(left + 14, top) < 140, "its top edge is a bright red line")
+        assertTrue(image.r(left + 14, top) > 180 && image.g(left + 14, top) < 100, "its top edge is a red line: (${image.r(left + 14, top)}, ${image.g(left + 14, top)})")
     }
 
     @Test fun theSelectedMonthGetsALightRingAndOthersDoNot() {
@@ -273,8 +265,9 @@ class LifeSeasonTest {
         val slotY = (index / 12) * 30
         val y = slotY + 15
         val x = slotX + 20
-        val xs = (slotX..slotX + 39).filter { isWhite(image, it, y) }
-        val ys = (slotY..slotY + 29).filter { isWhite(image, x, it) }
+        val tone = seasonTone(seasons[index])
+        val xs = (slotX..slotX + 39).filter { near(image, it, y, tone, 12) }
+        val ys = (slotY..slotY + 29).filter { near(image, x, it, tone, 12) }
         assertTrue(abs((xs.max() - xs.min()) - (ys.max() - ys.min())) <= 2, "width ${xs.max() - xs.min()} vs height ${ys.max() - ys.min()}")
         assertTrue(abs((xs.max() + xs.min()) / 2 - x) <= 2, "centred in the slot")
         assertTrue(abs((xs.max() - xs.min()) - 20) <= 3, "about 21 px (70% of the slot's 30 px height), not sized by the wider side: ${xs.max() - xs.min() + 1}")

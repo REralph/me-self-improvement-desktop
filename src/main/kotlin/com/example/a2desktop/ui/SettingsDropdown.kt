@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.a2desktop.data.CopyDataStore
@@ -50,6 +51,8 @@ internal fun SettingsDropdown(
     store: DesktopStore = remember { DesktopStore() },
     copyData: CopyDataStore = remember { CopyDataStore() },
     clipboard: ClipboardAccess = SystemClipboard,
+    // How far in from the window's right edge the panel drops (further when the window buttons stand to the right of the ⚙).
+    fromRight: Dp = 10.dp,
 ) {
     val shape = RoundedCornerShape(16.dp)
     val none = remember { MutableInteractionSource() }
@@ -60,7 +63,7 @@ internal fun SettingsDropdown(
             visible = open,
             enter = expandVertically(expandFrom = Alignment.Top, animationSpec = tween(240, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
             exit = shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = tween(170)) + fadeOut(tween(120)),
-            modifier = Modifier.padding(top = (NAV_BAR_DP - 4).dp, end = 10.dp),
+            modifier = Modifier.padding(top = (NAV_BAR_DP - 4).dp, end = fromRight),
         ) {
             Column(
                 modifier = Modifier

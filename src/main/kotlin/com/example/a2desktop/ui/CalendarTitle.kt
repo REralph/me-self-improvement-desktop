@@ -5,14 +5,29 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
-// The heading of the Calendar page. While the month in view is the current one it says today — "SUN 29 November 2026" (2026-11-29: "only the first three letters of the day, SUN for Sunday, then 29 November
-// 2026"; it was "Friday 27th November (11) 2026" from 2026-11-27, with the full day name, the ordinal ending and the month's number in brackets) — so today is never hard to find; any other month says
-// "December (12) 2026" (a day of the week and a date mean nothing for a month as a whole). Plain functions, unit-tested.
+// The heading of the Calendar page (2026-12-14): today's day and its date, then the month in view with its number in brackets, two spaces and its year — "Monday 14th December(12)  2026". The day and the date
+// are today's (or the picked day's, see [headerTitle]); the month, its number and the year follow the grid as it scrolls while today is picked. The day is its full name with only the first letter in capitals (2026-12-21,
+// "on the PC version it can be long and not all in capital"; it was "MON" from 2026-12-14); the phone's top row keeps the short "MON" for its narrow screen (its own HeaderText.kt). Plain functions, unit-tested.
 
-/** The heading for [month] when today is [today]: "SUN 29 November 2026" for the current month, "December (12) 2026" for another. */
+/** "1st", "2nd", "3rd", "4th", … "11th", "12th", "13th", "21st", … */
+internal fun ordinal(day: Int): String = day.toString() + when {
+    day % 100 in 11..13 -> "th"
+    day % 10 == 1 -> "st"
+    day % 10 == 2 -> "nd"
+    day % 10 == 3 -> "rd"
+    else -> "th"
+}
+
+/** The heading while [month] is in view and today is [today]: "Monday 14th December(12)  2026". */
 internal fun calendarTitle(month: YearMonth, today: LocalDate): String {
     val name = month.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-    if (YearMonth.from(today) != month) return "$name (${month.monthValue}) ${month.year}"
-    val day = today.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).take(3).uppercase(Locale.ENGLISH)
-    return "$day ${today.dayOfMonth} $name ${month.year}"
+    val day = today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+    return "$day ${ordinal(today.dayOfMonth)} $name(${month.monthValue})  ${month.year}"
 }
+
+/**
+ * What the header says while [picked] is the day picked (2026-12-16: "when I select a different date, that box should change the date"): another day than [today] is named in full, with its own month and year; with
+ * today picked it is today's day and the month the grid is on, as before.
+ */
+internal fun headerTitle(month: YearMonth, today: LocalDate, picked: LocalDate): String =
+    if (picked == today) calendarTitle(month, today) else calendarTitle(YearMonth.from(picked), picked)

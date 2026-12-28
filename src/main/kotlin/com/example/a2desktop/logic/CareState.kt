@@ -42,7 +42,17 @@ data class SkinState(
     /** The day confirming began: from here an evening that isn't confirmed drops off; before it, unticked days count as followed. */
     val confirmFrom: LocalDate? = null,
     val products: List<CustomProduct> = emptyList(),
+    /** The built-in products taken off the list — one list on the phone and the desktop (2026-12-16). */
+    val removed: Set<Product> = emptySet(),
+    /** The town whose UV forecast the plan goes by, "latitude,longitude,name", as the desktop passed it on; "" = none. */
+    val town: String = "",
 ) {
+    /** Takes a built-in product off the list ([off] true) or puts it back. The sunscreen is only advice, not one of the user's products. */
+    fun setRemoved(product: Product, off: Boolean): SkinState =
+        if (product == Product.SUNSCREEN || (product in removed) == off) this else copy(removed = if (off) removed + product else removed - product)
+
+    fun setTown(value: String): SkinState = if (value == town) this else copy(town = value)
+
     /** Ticks a morning's routine off (or takes it back): [done] is how it should end up. */
     fun setMorning(date: LocalDate, done: Boolean): SkinState =
         if ((date in log.morningsDone) == done) this else copy(log = log.copy(morningsDone = log.morningsDone.toggled(date)))
@@ -190,6 +200,11 @@ data class SkinState(
             }
             "skin.addProduct" -> cmd.name?.let { addProduct(it, cmd.note.orEmpty()) } ?: this
             "skin.removeProduct" -> cmd.name?.let { removeProduct(it) } ?: this
+            "skin.setRemoved" -> {
+                val product = Product.entries.firstOrNull { it.name == cmd.name }
+                if (product != null && cmd.flag != null) setRemoved(product, cmd.flag) else this
+            }
+            "skin.setTown" -> setTown(cmd.name.orEmpty())
             else -> this
         }
     }
@@ -216,6 +231,8 @@ data class SkinState(
             startedOn = earliest(startedOn, incoming.startedOn),
             confirmFrom = earliest(confirmFrom, incoming.confirmFrom),
             products = (products + incoming.products.filter { p -> products.none { it.name.equals(p.name, ignoreCase = true) } }).take(CARE_MAX_CUSTOM_PRODUCTS),
+            removed = removed + incoming.removed,
+            town = town.ifBlank { incoming.town },
         )
     }
 
@@ -231,6 +248,8 @@ data class SkinState(
         startedOn = startedOn?.toEpochDay(),
         confirmFrom = confirmFrom?.toEpochDay(),
         customProducts = products.map { LinkCustomProduct(it.name, it.note) },
+        removedProducts = removed.map { it.name }.sorted(),
+        town = town,
     )
 
     companion object {
@@ -248,6 +267,9 @@ data class SkinState(
             startedOn = doc.startedOn?.let(LocalDate::ofEpochDay),
             confirmFrom = doc.confirmFrom?.let(LocalDate::ofEpochDay),
             products = doc.customProducts.map { CustomProduct(it.name, it.note) },
+            // A name this version doesn't know is just skipped.
+            removed = doc.removedProducts.mapNotNull { name -> Product.entries.firstOrNull { it.name == name && it != Product.SUNSCREEN } }.toSet(),
+            town = doc.town,
         )
     }
 }
@@ -456,6 +478,8 @@ fun careKeysOf(cmd: LinkCareCommand): List<String> {
         "skin.setMorning" -> if (day != null) listOf("skin:morning:$day") else emptyList()
         "skin.setEvening", "skin.setSkipped", "skin.setUsed", "skin.setChosen", "skin.setExfoliation" -> if (day != null) listOf("skin:day:$day") else emptyList()
         "skin.addProduct", "skin.removeProduct" -> cmd.name?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }?.let { listOf("skin:product:$it") }.orEmpty()
+        "skin.setRemoved" -> cmd.name?.let { listOf("skin:removed:$it") }.orEmpty()
+        "skin.setTown" -> listOf("skin:town")
         "vit.setMark" -> if (day != null && cmd.supplement != null) listOf("vit:mark:$day:${cmd.supplement}") else emptyList()
         // Clearing a day touches every supplement's mark on it, so it clashes with a later tick on any of them.
         "vit.resetDay" -> if (day != null) Supplement.entries.map { "vit:mark:$day:${it.name}" } else emptyList()
@@ -488,6 +512,8 @@ fun careChangedKeys(before: CareState, after: CareState): Set<String> {
     }.forEach { keys += "skin:day:${it.toEpochDay()}" }
     before.skin.products.map { it.name.lowercase() }.toSet().differsFrom(after.skin.products.map { it.name.lowercase() }.toSet())
         .forEach { keys += "skin:product:$it" }
+    before.skin.removed.differsFrom(after.skin.removed).forEach { keys += "skin:removed:${it.name}" }
+    if (before.skin.town != after.skin.town) keys += "skin:town"
     val bm = before.vitamins.marks
     val am = after.vitamins.marks
     (bm.keys + am.keys).forEach { day ->

@@ -42,8 +42,8 @@ class SkinProductsTest {
 
     // ---- which evenings can happen ----
 
-    @Test fun onlyTheFiveBuiltInProductsCanBeTakenOffAndTheSunscreenCannot() {
-        assertEquals(setOf(Product.GLYCOLIC, Product.TONER, Product.NIACINAMIDE, Product.VITAMIN_C, Product.MOISTURISER), REMOVABLE_PRODUCTS.toSet())
+    @Test fun onlyTheSixBuiltInProductsCanBeTakenOffAndTheSunscreenCannot() {
+        assertEquals(setOf(Product.GLYCOLIC, Product.TONER, Product.NIACINAMIDE, Product.VITAMIN_C, Product.MOISTURISER, Product.ARBUTIN), REMOVABLE_PRODUCTS.toSet())
         assertFalse(Product.SUNSCREEN in REMOVABLE_PRODUCTS, "the sunscreen is only advice, not one of the user's products")
     }
 
@@ -67,14 +67,18 @@ class SkinProductsTest {
         assertEquals(EveningKind.BRIGHTEN, EveningKind.BOTH.insteadWithout(setOf(Product.NIACINAMIDE)))
         assertEquals(EveningKind.CALM, EveningKind.BOTH.insteadWithout(setOf(Product.VITAMIN_C)))
         assertEquals(EveningKind.REST, EveningKind.GLYCOLIC.insteadWithout(setOf(Product.GLYCOLIC, Product.TONER)), "no exfoliant left: a blank night")
-        assertEquals(EveningKind.REST, EveningKind.BOTH.insteadWithout(setOf(Product.NIACINAMIDE, Product.VITAMIN_C)))
+        assertEquals(EveningKind.ARBUTIN, EveningKind.BOTH.insteadWithout(setOf(Product.NIACINAMIDE, Product.VITAMIN_C)), "the alpha arbutin is still there")
+        assertEquals(EveningKind.REST, EveningKind.BOTH.insteadWithout(setOf(Product.NIACINAMIDE, Product.VITAMIN_C, Product.ARBUTIN)), "no serum left: a blank night")
         assertEquals(EveningKind.GLYCOLIC, EveningKind.GLYCOLIC.insteadWithout(setOf(Product.TONER)), "an evening that can still happen stays as it is")
+        assertEquals(EveningKind.CALM, EveningKind.ARBUTIN.insteadWithout(setOf(Product.ARBUTIN)), "without the alpha arbutin its night takes another serum")
+        assertEquals(EveningKind.ARBUTIN, EveningKind.CALM.insteadWithout(setOf(Product.NIACINAMIDE, Product.VITAMIN_C)))
     }
 
     @Test fun theChoicesLeftOfferOnlyEveningsThatCanHappen() {
-        assertEquals(EveningKind.entries, availableKinds(emptySet()))
+        assertEquals(EveningKind.entries.sortedBy { it == EveningKind.REST }, availableKinds(emptySet()), "all seven, the rest night last")
+        assertEquals(EveningKind.REST, availableKinds(emptySet()).last())
         assertFalse(EveningKind.GLYCOLIC in availableKinds(setOf(Product.GLYCOLIC)))
-        assertEquals(listOf(EveningKind.GLYCOLIC, EveningKind.TONER, EveningKind.BRIGHTEN, EveningKind.REST), availableKinds(setOf(Product.NIACINAMIDE)), "no niacinamide night and no both-serums night")
+        assertEquals(listOf(EveningKind.GLYCOLIC, EveningKind.TONER, EveningKind.BRIGHTEN, EveningKind.ARBUTIN, EveningKind.REST), availableKinds(setOf(Product.NIACINAMIDE)), "no niacinamide night and no both-serums night")
         assertTrue(EveningKind.REST in availableKinds(REMOVABLE_PRODUCTS.toSet()), "a rest night is always there")
     }
 

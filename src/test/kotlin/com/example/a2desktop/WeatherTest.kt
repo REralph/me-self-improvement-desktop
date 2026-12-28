@@ -203,6 +203,28 @@ class WeatherTest {
         assertNull(weather.forecast)
     }
 
+    @Test fun theKindlePagesTownIsUsedUntilOneIsChosenAndSayingNoIsRemembered() {
+        val york = Place("York", 53.958, -1.0803, "England", "United Kingdom")
+        fun fresh() = WeatherStore(file, FakeWeather(), CoroutineScope(Dispatchers.Unconfined), fallback = { york }) { now }
+        val weather = fresh()
+        assertEquals(york, weather.place)
+        assertEquals("53.96,-1.08,York", weather.townForPhone, "rounded to about a kilometre")
+        weather.choose(leeds)
+        assertEquals(leeds, fresh().place, "a town chosen here comes first")
+        weather.clear()
+        assertNull(weather.place)
+        assertEquals("", weather.townForPhone, "the phone is told to stop too")
+        assertNull(fresh().place, "and the other town isn't taken up again by itself")
+    }
+
+    @Test fun onlyTheTownIsReadFromTheKindlePagesSettings() {
+        val kindle = File(dir, "kindle.json")
+        kindle.writeText("""{"enabled":true,"port":1,"key":"abcdefgh","place":{"name":"York","latitude":53.958,"longitude":-1.0803},"buses":[]}""")
+        assertEquals("York", WeatherStore.kindleTown(kindle)?.name)
+        assertNull(WeatherStore.kindleTown(File(dir, "missing.json")))
+        assertNull(store().townForPhone, "no town anywhere: the phone is told nothing")
+    }
+
     @Test fun stoppingForgetsTheTownTheForecastAndTheFile() {
         val service = FakeWeather().apply { uvAnswer = WeatherResult.Ok(DailyWeather(mapOf(oct20 to 4.0), emptyMap())) }
         val weather = store(service)

@@ -193,7 +193,7 @@ class GmailAuth(
     private fun randomText(bytes: Int) = base64Url(ByteArray(bytes).also(random::nextBytes))
 
     fun authorize(account: String): MailResult<Authorized> {
-        val oauth = client() ?: return MailResult.Failed("Mimi doesn't have your Google client file yet.")
+        val oauth = client() ?: return MailResult.Failed("ME doesn't have your Google client file yet.")
         val verifier = randomText(48)
         val challenge = base64Url(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(StandardCharsets.US_ASCII)))
         val state = randomText(18)
@@ -206,8 +206,8 @@ class GmailAuth(
         server.createContext("/callback") { exchange ->
             val query = parseQuery(exchange.requestURI.rawQuery)
             val good = "code" in query && "error" !in query
-            val page = "<!doctype html><meta charset=utf-8><title>Mimi</title><body style=\"font-family:sans-serif;margin:3em\">" +
-                (if (good) "<h2>Mimi is connected.</h2><p>You can close this tab and go back to Mimi.</p>" else "<h2>Mimi wasn't connected.</h2><p>You can close this tab and go back to Mimi.</p>") +
+            val page = "<!doctype html><meta charset=utf-8><title>ME</title><body style=\"font-family:sans-serif;margin:3em\">" +
+                (if (good) "<h2>ME is connected.</h2><p>You can close this tab and go back to ME.</p>" else "<h2>ME wasn't connected.</h2><p>You can close this tab and go back to ME.</p>") +
                 "</body>"
             val bytes = page.toByteArray(StandardCharsets.UTF_8)
             exchange.responseHeaders.add("Content-Type", "text/html; charset=utf-8")
@@ -235,7 +235,7 @@ class GmailAuth(
             } catch (e: TimeoutException) {
                 return MailResult.Failed("Google didn't answer in time. Press Connect and try again.")
             }
-            if (reply["state"] != state) return MailResult.Failed("Google's answer didn't match what Mimi asked, so it was ignored. Press Connect and try again.")
+            if (reply["state"] != state) return MailResult.Failed("Google's answer didn't match what ME asked, so it was ignored. Press Connect and try again.")
             reply["error"]?.let { error ->
                 return MailResult.Failed(if (error == "access_denied") "Gmail wasn't connected: you didn't allow access." else "Google said no ($error).")
             }
@@ -253,7 +253,7 @@ class GmailAuth(
                     when {
                         t.accessToken == null -> MailResult.Failed("Google didn't give access. Press Connect and try again.")
                         !t.scope.split(' ').contains(GMAIL_READONLY_SCOPE) -> MailResult.Failed("Gmail wasn't connected: the permission to read mail wasn't ticked on Google's page.")
-                        t.refreshToken == null -> MailResult.Failed("Google didn't give a long-lasting key. Remove Mimi at myaccount.google.com/permissions, then connect again.")
+                        t.refreshToken == null -> MailResult.Failed("Google didn't give a long-lasting key. Remove this app at myaccount.google.com/permissions, then connect again.")
                         else -> MailResult.Ok(Authorized(t.refreshToken, t.accessToken, t.expiresIn, t.scope))
                     }
                 }
@@ -265,7 +265,7 @@ class GmailAuth(
 
     /** A new short-lived key from the long-lasting one. [MailResult.Failed.expired] when Google no longer accepts it. */
     fun refresh(refreshToken: String): MailResult<AccessToken> {
-        val oauth = client() ?: return MailResult.Failed("Mimi doesn't have your Google client file.")
+        val oauth = client() ?: return MailResult.Failed("ME doesn't have your Google client file.")
         return when (
             val r = postToken(mapOf("client_id" to oauth.clientId, "client_secret" to oauth.clientSecret, "refresh_token" to refreshToken, "grant_type" to "refresh_token"))
         ) {
@@ -504,7 +504,7 @@ class GmailSource(
     private val clientFile: GmailClientFile,
     private val tokens: TokenStore,
     private val endpoints: GoogleEndpoints = GoogleEndpoints(),
-    private val http: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build(),
+    givenHttp: HttpClient? = null,
     private val openBrowser: (String) -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
     sleep: (Long) -> Unit = { Thread.sleep(it) },
@@ -512,8 +512,10 @@ class GmailSource(
     private val maxListed: Int = 2000,
     fetchGapMillis: Long = GmailApi.FETCH_GAP_MILLIS,
 ) : MailSource {
-    private val auth = GmailAuth({ clientFile.load() }, endpoints, http, openBrowser, waitSeconds)
-    private val api = GmailApi(endpoints, http, sleep, fetchGapMillis)
+    // Made at the first thing that talks to Google, not while the window is being put up: setting up Java's secure-connection machinery takes a noticeable moment.
+    private val http: HttpClient by lazy { givenHttp ?: HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build() }
+    private val auth by lazy { GmailAuth({ clientFile.load() }, endpoints, http, openBrowser, waitSeconds) }
+    private val api by lazy { GmailApi(endpoints, http, sleep, fetchGapMillis) }
     private val cache = HashMap<String, Pair<String, Long>>() // account -> (short-lived key, when it runs out)
 
     override fun clientAvailable() = clientFile.load() != null

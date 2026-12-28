@@ -2,7 +2,7 @@ package com.example.a2desktop.logic
 
 import kotlin.math.ceil
 
-// What Mimi knows about the vitamins and minerals a person can add with the + button on the Supplements card: the published daily limit for
+// What ME knows about the vitamins and minerals a person can add with the + button on the Supplements card: the published daily limit for
 // each, the most worth taking at once, when in the day it goes best, and which ones shouldn't share a meal. Plain data and plain functions,
 // unit-tested. This is separate from the built-in routine in Supplements.kt (which is shared with the phone app): the built-in ten are left
 // exactly as they are, and what is added here is kept on this PC only.
@@ -28,7 +28,7 @@ enum class FoodAdvice(val text: String) {
     ANY("With or without food"),
 }
 
-/** Something a supplement can contain that Mimi knows the limit and the best timing for. */
+/** Something a supplement can contain that ME knows the limit and the best timing for. */
 enum class Ingredient(
     val label: String,
     /** The unit its limit is in; amounts are kept in this unit. */
@@ -111,7 +111,7 @@ private fun massMicrograms(unit: String, ingredient: Ingredient): Double? = when
     else -> null
 }
 
-/** The ingredient a typed name is about ("500mg vitamin c", "Iron bisglycinate", "Methylcobalamin"), or null if it isn't one Mimi knows. */
+/** The ingredient a typed name is about ("500mg vitamin c", "Iron bisglycinate", "Methylcobalamin"), or null if it isn't one ME knows. */
 fun matchIngredient(name: String): Ingredient? {
     val text = name.trim().lowercase()
     if (text.isEmpty()) return null

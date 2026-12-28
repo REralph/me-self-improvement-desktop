@@ -123,8 +123,8 @@ class CardSettingsUiTest {
     @Test fun everyRoundCardButtonAndEveryTickIsTheSameStandardSize() {
         val r = rig(fullSize = false)
         try {
-            // The gear and the arrow on both cards: the standard 24 dp round button.
-            listOf("1.8.6", "1.8.12", "1.5.9", "1.5.13").forEach { id ->
+            // The gear on both cards and the Supplements arrow: the standard 24 dp round button.
+            listOf("1.8.6", "1.8.12", "1.5.9").forEach { id ->
                 val b = r.at(id)
                 assertEquals(24f, b.width, 0.5f, "$id is 24 dp wide")
                 assertEquals(24f, b.height, 0.5f, "$id is 24 dp tall")
@@ -194,8 +194,6 @@ class CardSettingsUiTest {
         try {
             assertNotNull(r.where("1.8.1"), "full size: the whole Supplements list")
             assertNull(r.where("1.8.12"), "and no arrow on the Supplements card")
-            assertNull(r.where("1.5.13"), "nor on the Skin care card")
-            assertNotNull(r.where("1.5.7.5"), "the Skin care card shows its two nights back and two ahead")
 
             r.clickGroup("1.8.6")
             r.clickGroup("1.17.4") // Minimised
@@ -204,8 +202,6 @@ class CardSettingsUiTest {
             assertNull(r.where("1.8.1"), "minimised: the list is folded down to one row")
             assertNotNull(r.where("1.8.13"), "the row of names")
             assertNotNull(r.where("1.8.12"), "with its arrow")
-            assertNotNull(r.where("1.5.13"), "and the Skin care card has its arrow")
-            assertNull(r.where("1.5.7.5"), "folded to last night, tonight and tomorrow")
             r.clickGroup("1.8.12")
             assertNotNull(r.where("1.8.1"), "the arrow opens the list for this visit")
 
@@ -214,7 +210,6 @@ class CardSettingsUiTest {
             r.clickGroup("1.17.99")
             assertTrue(r.prefs.fullSize)
             assertNull(r.where("1.8.12"), "back to no arrows")
-            assertNotNull(r.where("1.5.7.5"))
         } finally {
             r.scene.close()
         }

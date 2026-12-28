@@ -97,7 +97,7 @@ fun YearOverview(
             linked.forEach { habit ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Dot(habit.color, size = 9.dp)
-                    Text("  ${habit.name}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("  ${habit.emoji}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Text(
@@ -112,7 +112,7 @@ fun YearOverview(
             )
             if (streak != null) {
                 Text(
-                    "The number on a run's last ${streak.name} square is how many days in a row it lasted (none for a single day)",
+                    "The number on a run's last ${streak.emoji} square is how many days in a row it lasted (none for a single day)",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -135,7 +135,7 @@ private fun YearHeader(
         "Month Overview — hover a day to read it"
     } else {
         val ids = store.habitsOn(day)
-        val names = linked.filter { it.id in ids }.joinToString(", ") { "${it.emoji} ${it.name}" }
+        val names = linked.filter { it.id in ids }.joinToString(" ") { it.emoji }
         day.format(hoverFmt) + " — " + names.ifEmpty { "nothing recorded" }
     }
     PageHeader(title = year.toString(), subtitle = subtitle, modifier = Modifier.devRef("1.9", "Year header")) {

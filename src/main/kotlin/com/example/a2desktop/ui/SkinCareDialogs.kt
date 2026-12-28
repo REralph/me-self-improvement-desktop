@@ -16,6 +16,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.foundation.border
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -89,7 +93,7 @@ internal fun SkinItemsBody(skin: SkinCareStore) {
     val colors = MaterialTheme.colorScheme
     Column(modifier = Modifier.fillMaxWidth().devRef("1.5.10", "Skin care items"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            "Take a product off your list and the evening plan stops using it: without the Findley treatment the exfoliating nights use the toner, without one serum the other goes on its nights, and nothing already ticked is changed. You can put it back any time. This is kept on this PC only — the phone's own plan still has it.",
+            "Take a product off your list and the evening plan stops using it: without the Findley treatment the exfoliating nights use the toner, without one serum the others take its nights, and nothing already ticked is changed. You can put it back any time. It is one list: the phone's plan leaves it out too.",
             style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant,
         )
@@ -155,12 +159,16 @@ internal fun SkinItemsBody(skin: SkinCareStore) {
  * The "!" window beside an evening on the Skin care card: what each product that evening puts on is, and when it is used — the same words as the Skin care page's "Your
  * products". A product that has been taken off the list isn't shown. Reference numbers: PC1.5.12 the window, 1.5.12.1 Close.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun SkinInfoDialog(kind: EveningKind, skin: SkinCareStore, onClose: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val products: List<Product> = eveningProducts(kind).filter { it !in skin.retired }
     AlertDialog(
         onDismissRequest = onClose,
+        // Nothing is dimmed behind it (2026-12-21: "when you click on it, it should not fade the background … it darkens the colour"); a fine line in the product's colour sets it apart instead.
+        properties = DialogProperties(scrimColor = Color.Transparent),
+        modifier = Modifier.border(1.dp, kind.color().copy(alpha = 0.7f), AlertDialogDefaults.shape),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 EveningChip(kind)

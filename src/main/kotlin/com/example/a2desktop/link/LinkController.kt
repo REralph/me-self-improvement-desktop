@@ -8,6 +8,8 @@ import com.example.a2desktop.diag.AppLog
 import java.net.InetAddress
 import java.time.LocalDate
 import java.util.UUID
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -34,7 +36,7 @@ class QrPairingSession(val key: String, val payload: String)
  *
  * Three things keep it working without anyone looking after it:
  *  - **Finding the phone again.** The phone's address on the home network can change. When the phone does not answer where it was, the
- *    controller asks the other devices on this PC's network whether a Mimi phone with its pairing key is there ([PhoneFinder]) and
+ *    controller asks the other devices on this PC's network whether a ME phone with its pairing key is there ([PhoneFinder]) and
  *    carries on with the new address.
  *  - **Pairing by QR code.** [startQrPairing] makes a fresh pairing key and shows it as a code; once the phone has scanned it the
  *    controller finds the phone by itself and the pairing is saved.
@@ -57,6 +59,8 @@ class LinkController(
     private val vpnCheck: () -> Boolean = { false },
     /** A number from 0 to 1 that spreads the pauses between looks a little (a fixed one in the tests). */
     private val random: () -> Double = Math::random,
+    /** How long after its latest push the phone counts as "pushing" (see [pushLive]); short in the tests. */
+    private val pushLiveMillis: Long = PUSH_LIVE_MILLIS,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -123,6 +127,36 @@ class LinkController(
     var qrSession by mutableStateOf<QrPairingSession?>(null)
         private set
     private var qrJob: Job? = null
+
+    // ---- The phone's push (2026-12-07; see PushListener) ----
+    // These sit before `init`: the first look at the phone runs from there (and inline in the tests) and uses them.
+
+    /** When the phone last pushed its data here (by this PC's clock), or null if it hasn't since the app started. */
+    var lastPushedMillis by mutableStateOf<Long?>(null)
+        private set
+
+    /**
+     * True while the phone's pushes are arriving (the last one is less than [PUSH_LIVE_MILLIS] old). When this PC cannot open a connection to the phone — a VPN on it blocks them — the phone connects to the PC
+     * itself and this is what keeps its data fresh here and carries the changes made here across to it.
+     */
+    var pushLive by mutableStateOf(false)
+        private set
+    private var pushExpiry: Job? = null
+
+    /** One at a time sets the phone's data on screen, whichever way it came (this PC fetched it, or the phone pushed it). */
+    private val acceptLock = Any()
+
+    /**
+     * Held by whoever is giving the phone its waiting changes — this PC sending them straight to the phone ([sendWaitingChanges]) or a push handing them over ([acceptPush]) — so the same change never
+     * goes both ways at once and the changes keep their order.
+     */
+    private val deliveryLock = ReentrantLock()
+
+    /** For tests only (null in the app): called while a push is taking its changes, with [deliveryLock] held, so a test can hold that moment still and see what this PC's own sending does meanwhile. */
+    @Volatile internal var whileHandingOver: (() -> Unit)? = null
+
+    /** The changes a push has handed to the phone and has not heard about yet (id → when the hand-over stops counting): they are neither sent again nor given to another push until the phone answers or the time runs out. */
+    private val leases = HashMap<String, Long>()
 
     init {
         loadCached()
@@ -329,7 +363,7 @@ class LinkController(
     }
 
     /** Shows the phone's data (with this PC's waiting changes on top), caches it, and saves the pairing if it is new or moved. */
-    private fun acceptSnapshot(address: LinkAddress, key: String, result: LinkResult.Ok, savePairing: Boolean) {
+    private fun acceptSnapshot(address: LinkAddress, key: String, result: LinkResult.Ok, savePairing: Boolean) = synchronized(acceptLock) {
         store.applySnapshot(result.snapshot)
         store.applyPending(outbox.changes)
         if (savePairing) {
@@ -344,7 +378,88 @@ class LinkController(
     }
 
     /**
-     * The phone did not answer at [tried]: ask the devices on this PC's network whether a Mimi phone with this PC's key is there, and
+     * The phone pushed (see [PushListener]; the request was signed with this PC's pairing key, so it is the phone): shows its data — with this PC's waiting changes on top, as for a snapshot this PC fetched — takes
+     * what the phone says became of the changes it was handed the time before (a change it made, or refused with a reason, leaves the list as it does when this PC sends them itself), and answers with the changes
+     * still waiting. Those are LEASED to the phone: until it answers for them, or [LEASE_MILLIS] have passed, this PC does not send them itself and no other push gets them — and nothing is handed over while some
+     * earlier ones are still out, so the changes keep their order. A change handed over twice (the phone's answer was lost) is harmless: the phone makes each kind of change in a way that does no harm done twice.
+     * Runs off the window's thread; never throws for anything the phone sends (a damaged part is skipped).
+     */
+    fun acceptPush(push: LinkPush, from: String): LinkPushReply {
+        if (pairing == null) return LinkPushReply() // nothing is paired (the listener only answers the paired key, so this is a push that raced a "Forget")
+        val now = clock()
+
+        // What became of the changes it was given last time.
+        var made = 0
+        var refused = 0
+        for (result in push.results.take(MAX_PUSH_RESULTS)) {
+            synchronized(leases) { leases.remove(result.id) }
+            val change = outbox.changes.firstOrNull { it.id == result.id } ?: continue // gone already (or never ours)
+            outbox.remove(change.id)
+            if (result.ok) {
+                made++
+            } else {
+                refused++
+                outbox.addNote("${change.label}: ${result.message ?: "The phone didn't make that change."}")
+            }
+        }
+
+        // Its data, as the phone has it now.
+        synchronized(acceptLock) {
+            store.applySnapshot(push.snapshot)
+            store.applyPending(outbox.changes)
+            runCatching { storage.saveSnapshotJson(editJson.encodeToString(push.snapshot)) } // only a cache: failing to save it isn't fatal
+                .onFailure { CrashLog.record("Couldn't cache the snapshot", it) }
+            lastSyncedMillis = push.snapshot.generatedAtMillis
+            lastPushedMillis = now
+            pushLive = true
+            refreshPendingState()
+        }
+        schedulePushExpiry()
+
+        // What is waiting for it: the oldest changes, unless some are still out with the phone.
+        val handed = handOverWaitingChanges(now)
+        AppLog.info("link", "phone pushed", "gave" to handed.size, "answered" to (made + refused), "refused" to refused)
+        return LinkPushReply(handed.map { LinkPushedChange(it.id, it.path, it.bodyJson(editJson)) })
+    }
+
+    /** Takes the next batch of waiting changes for a push to carry — none while this PC is sending them itself or an earlier batch is still out — and leases them. */
+    private fun handOverWaitingChanges(now: Long): List<PendingChange> {
+        if (!deliveryLock.tryLock(DELIVERY_WAIT_MILLIS, TimeUnit.MILLISECONDS)) return emptyList() // this PC is giving them to the phone itself just now
+        try {
+            val waiting = outbox.changes
+            if (waiting.isEmpty()) return emptyList()
+            whileHandingOver?.invoke()
+            val batch = synchronized(leases) {
+                leases.values.removeAll { it <= now }
+                if (waiting.any { it.id in leases }) return emptyList() // the last batch is still out: wait for the phone's answer (or the lease running out)
+                waiting.take(PUSH_BATCH).also { batch -> batch.forEach { leases[it.id] = now + LEASE_MILLIS } }
+            }
+            return batch
+        } finally {
+            deliveryLock.unlock()
+        }
+    }
+
+    /** True while some waiting change is out with the phone (handed over by a push, not answered for, not yet timed out). */
+    private fun leasesLive(): Boolean {
+        val now = clock()
+        return synchronized(leases) {
+            leases.values.removeAll { it <= now }
+            outbox.changes.any { it.id in leases }
+        }
+    }
+
+    /** Keeps [pushLive] true for [pushLiveMillis] after the latest push (each push starts the count again). */
+    private fun schedulePushExpiry() {
+        pushExpiry?.cancel()
+        pushExpiry = scope.launch(workContext) {
+            delay(pushLiveMillis)
+            pushLive = false
+        }
+    }
+
+    /**
+     * The phone did not answer at [tried]: ask the devices on this PC's network whether a ME phone with this PC's key is there, and
      * return the first that gives its snapshot. A phone that shows a different key fingerprint is somebody else's and is never asked.
      */
     private fun findAgain(tried: List<LinkAddress>, key: String): Pair<LinkAddress, LinkResult.Ok>? {
@@ -365,29 +480,36 @@ class LinkController(
      * answering the rest wait. Returns true if the phone answered at least one (so the screen should be refreshed from it).
      */
     private fun sendWaitingChanges(address: LinkAddress, key: String): Boolean {
-        var answered = false
-        for (change in outbox.changes) {
-            val result = try {
-                editor.send(address, key, change.path, change.bodyJson(editJson))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                CrashLog.record("Sending a waiting change to the phone failed unexpectedly", e)
-                break
-            }
-            when (result) {
-                is EditResult.Done -> { outbox.remove(change.id); answered = true }
-                is EditResult.Failed -> if (result.phoneRefused) {
-                    outbox.remove(change.id)
-                    outbox.addNote("${change.label}: ${result.message}")
-                    answered = true
-                } else {
+        // Not while a push is handing them to the phone (the lock), and not while some are out with it already (the leases): the same change must not go twice, and they keep their order.
+        if (!deliveryLock.tryLock()) return false
+        try {
+            if (leasesLive()) return false
+            var answered = false
+            for (change in outbox.changes) {
+                val result = try {
+                    editor.send(address, key, change.path, change.bodyJson(editJson))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    CrashLog.record("Sending a waiting change to the phone failed unexpectedly", e)
                     break
                 }
+                when (result) {
+                    is EditResult.Done -> { outbox.remove(change.id); answered = true }
+                    is EditResult.Failed -> if (result.phoneRefused) {
+                        outbox.remove(change.id)
+                        outbox.addNote("${change.label}: ${result.message}")
+                        answered = true
+                    } else {
+                        break
+                    }
+                }
             }
+            refreshPendingState()
+            return answered
+        } finally {
+            deliveryLock.unlock()
         }
-        refreshPendingState()
-        return answered
     }
 
     /** Forgets the notes about refused changes (they have been read). */
@@ -491,8 +613,8 @@ class LinkController(
      * rules and answers with every habit it now holds for that day; that is what the desktop then shows.
      * With the phone out of reach the change is kept and shown here, and sent when the phone is back. */
     fun setHabit(date: LocalDate, habitId: Long, logged: Boolean, onDone: (EditResult) -> Unit = {}) {
-        val name = store.habits.firstOrNull { it.id == habitId }?.name ?: "habit"
-        runEdit(SetHabitChange(newId(), clock(), LinkHabitEdit(habitId, date.toEpochDay(), logged), name), onDone) { reply ->
+        val face = store.habits.firstOrNull { it.id == habitId }?.emoji ?: "habit"
+        runEdit(SetHabitChange(newId(), clock(), LinkHabitEdit(habitId, date.toEpochDay(), logged), face), onDone) { reply ->
             reply.habitIds?.let { store.applyHabitDay(date, it.toSet()) }
         }
     }
@@ -541,6 +663,7 @@ class LinkController(
                 when {
                     result is EditResult.Done -> {
                         result.reply.care?.let { store.applyCare(it) }
+                        store.applyBreaks(commands)
                         reachable = true
                         error = null
                         onDone(result)
@@ -675,6 +798,10 @@ class LinkController(
         searches = 0
         helloKeysCache = null
         lastSyncedMillis = null
+        pushExpiry?.cancel()
+        pushLive = false
+        lastPushedMillis = null
+        synchronized(leases) { leases.clear() }
         store.clear()
     }
 
@@ -688,5 +815,20 @@ class LinkController(
 
         /** Two hellos from the same address closer together than this are one. */
         const val HELLO_MIN_GAP_MILLIS = 3_000L
+
+        /** The phone's pushes count as "arriving" for this long after the latest (the phone checks in every 15 minutes at the slowest, and Android can be late). */
+        const val PUSH_LIVE_MILLIS = 25 * 60_000L
+
+        /** How long a change handed to the phone by a push stays out of everyone else's hands while the phone makes it (it pushes again within seconds to say how it went). */
+        const val LEASE_MILLIS = 90_000L
+
+        /** The most changes one push carries to the phone; the phone then pushes again, and the next batch goes (the changes keep their order). */
+        const val PUSH_BATCH = 25
+
+        /** The most answers about changes one push is read for. */
+        const val MAX_PUSH_RESULTS = 200
+
+        /** How long a push waits for this PC to finish sending changes to the phone itself before it hands none over. */
+        const val DELIVERY_WAIT_MILLIS = 2_000L
     }
 }

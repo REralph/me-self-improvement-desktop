@@ -22,9 +22,9 @@ compose.desktop {
         jvmArgs += listOf("-Dfile.encoding=UTF-8")
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
-            packageName = "Mimi"
+            packageName = "ME"
             packageVersion = "1.0.0"
-            description = "Desktop companion to the Mimi phone app"
+            description = "Desktop companion to the ME phone app"
             // Ship the complete Java runtime rather than a trimmed one. A trimmed runtime is the
             // classic reason a packaged Compose app starts fine from Gradle and then dies at launch
             // with a missing-class error (the phone link needs java.net.http, Compose needs several
@@ -32,7 +32,7 @@ compose.desktop {
             includeAllModules = true
             windows {
                 iconFile.set(project.file("packaging/a2-desktop.ico"))
-                menuGroup = "Mimi"
+                menuGroup = "ME"
                 perUserInstall = true
             }
         }
@@ -55,6 +55,8 @@ tasks.test {
     systemProperty("a2desktop.clock", "frozen")
     // The 👾 flies from its chip to the day the countdown goes to (DayOffFlight.kt); the tests' pictures must hold still, so nobody flies here — the test of the flight itself sets it to `on`.
     systemProperty("a2desktop.flight", "off")
+    // Reference mode switches itself off after 10 seconds in the app; in the tests it stays on until switched off (the test of the timing makes its own with a short time).
+    systemProperty("a2desktop.refOff", "off")
     // Over a thousand tests draw pictures (native Skia memory). With Gradle's default 512 MB heap the JVM keeps its heap in the first 4 GB of address
     // space and leaves its own compiler no room to grow there: the test run died with "native memory allocation failed" (hs_err_pid*.log) after ~480 tests.
     // Putting the heap above 4 GB (the JVM's own advice) and giving it a little more fixes that.
@@ -75,12 +77,13 @@ tasks.register<JavaExec>("pair") {
     doFirst { args(providers.gradleProperty("a2.address").orElse("").get(), providers.gradleProperty("a2.key").orElse("").get()) }
 }
 
-// Draws the app icon (window icon + Windows .ico) from the phone app's icon picture in packaging/phone-icon — see IconRenderer.kt.
+// Draws the app icon (window icon + Windows .ico; with -PphoneDir=<the phone project> also the phone's launcher pictures) — see IconRenderer.kt and MeIconArt.kt.
 tasks.register<JavaExec>("renderIcon") {
     group = "build setup"
     classpath = sourceSets["main"].runtimeClasspath
     mainClass = "com.example.a2desktop.IconRendererKt"
     args(projectDir.absolutePath)
+    (project.findProperty("phoneDir") as String?)?.let { args(it) }
 }
 
 // Renders every page to a PNG (no window needed) — used to check the layout without a screen.
@@ -101,12 +104,12 @@ val phoneDreamSources = phoneMain.resolve("ui/dreams")
 if (phoneLinkSources.isDirectory) {
     val copyPhoneLink = tasks.register<Sync>("copyPhoneLinkSources") {
         from(phoneLinkSources) {
-            include("DesktopLinkServer.kt", "LinkCrypto.kt", "LinkProtocol.kt", "QrPairing.kt", "LinkHello.kt", "LinkAnnouncer.kt")
+            include("DesktopLinkServer.kt", "LinkCrypto.kt", "LinkProtocol.kt", "QrPairing.kt", "LinkHello.kt", "LinkAnnouncer.kt", "LinkPusher.kt")
             into("com/example/a2/link")
         }
         // The skin-care and supplements planners and record, shared with the desktop's own copies (the interop test compares them).
         from(phoneMain.resolve("care")) {
-            include("SkinCare.kt", "Supplements.kt", "WorkSchedule.kt", "CareState.kt", "CareDay.kt", "SkinNote.kt", "AddedSupplements.kt")
+            include("SkinCare.kt", "Supplements.kt", "WorkSchedule.kt", "CareState.kt", "CareDay.kt", "AddedSupplements.kt")
             into("com/example/a2/care")
         }
         // Shared with the desktop's own copy; the interop test fails if the two ever differ.
@@ -117,10 +120,20 @@ if (phoneLinkSources.isDirectory) {
         // The phone Calendar's "a touch anywhere outside the open panel closes it" handling: pure Compose UI (no Android classes), compiled here
         // so OutsideTouchDismissTest can drive the phone's real code with real pointer events.
         from(phoneMain.resolve("ui/calendar")) {
-            include("OutsideTouch.kt", "DayOffCountdownContent.kt", "DayOffCalendar.kt", "NeonWheelPicker.kt", "MonthScroll.kt", "PhoneLinkButton.kt", "DayCellBody.kt", "SectionsContent.kt", "DayOffChip.kt", "DayOffFlight.kt", "OverviewNumbers.kt", "YearNeon.kt")
+            include("OutsideTouch.kt", "DayOffCountdownContent.kt", "DayOffCalendar.kt", "NeonWheelPicker.kt", "MonthScroll.kt", "PhoneLinkButton.kt", "DayCellBody.kt", "SectionsContent.kt", "DayOffMarker.kt", "DayOffFlight.kt", "OverviewNumbers.kt", "YearNeon.kt", "CalendarSquish.kt", "CalendarTopBar.kt", "HeaderText.kt")
             into("com/example/a2/ui/calendar")
         }
-        // The phone's Ask Mimi page (the microphone, the answer, the box to type in): plain Compose + Material3, compiled here so AskMimiContentTest can draw it
+        // The panel Settings and the ☰ menu come out in (plain Compose + Material3), for PhoneSidePanelTest.
+        from(phoneMain.resolve("ui/menu")) {
+            include("SidePanel.kt")
+            into("com/example/a2/ui/menu")
+        }
+        // The way the 👾 countdown says the time left (months, days, hours, minutes): one plain-Kotlin file on both apps (only the package line differs); PhoneTimeLeftTest compares the copies and runs both.
+        from(phoneMain.resolve("data")) {
+            include("TimeLeft.kt", "LastNight.kt")
+            into("com/example/a2/data")
+        }
+        // The phone's Ask ME page (the microphone, the answer, the box to type in): plain Compose + Material3, compiled here so AskMimiContentTest can draw it
         // at phone size and press its buttons.
         from(phoneMain.resolve("ui/voice")) {
             include("AskMimiContent.kt")
@@ -134,7 +147,7 @@ if (phoneLinkSources.isDirectory) {
         // The Vitality card on the phone (0.33): its rules (plain Kotlin) and its drawing and pop-up windows (plain Compose + Material3), compiled here so the interop test can draw the real card at phone size, press it,
         // and check that the rules the two apps share are still the same files.
         from(phoneMain.resolve("vitality")) {
-            include("Vitality.kt", "VitalityPoints.kt", "Bonus.kt", "Chores.kt", "LowSpots.kt", "BonusThing.kt", "VitalityInsights.kt", "VitalityLevel.kt", "Consistency.kt", "VitalityScore.kt", "PosePack.kt", "Escalation.kt", "VitalityProjection.kt")
+            include("Vitality.kt", "VitalityPoints.kt", "Bonus.kt", "Chores.kt", "LowSpots.kt", "BonusThing.kt", "VitalityInsights.kt", "VitalityLevel.kt", "Consistency.kt", "VitalityScore.kt", "PosePack.kt", "Escalation.kt", "VitalityProjection.kt", "PrivateHabits.kt", "Rotation.kt", "CompanionFeelings.kt", "Counts.kt")
             into("com/example/a2/vitality")
         }
         from(phoneMain.resolve("ui/vitality")) {
@@ -143,7 +156,7 @@ if (phoneLinkSources.isDirectory) {
         }
         // The slow starry-snow background: the phone and the desktop carry the same file (only the package line differs); StarfieldParityTest checks it.
         from(phoneMain.resolve("ui/theme")) {
-            include("StarfieldBackground.kt", "NeonTick.kt", "WhiteGlow.kt", "RetroPhone.kt", "HabitNeon.kt", "SelectedDay.kt")
+            include("StarfieldBackground.kt", "NeonTick.kt", "WhiteGlow.kt", "RetroPhone.kt", "HabitNeon.kt", "SelectedDay.kt", "DayLight.kt", "EmojiGlow.kt", "EmojiColor.kt", "SectionTitle.kt", "GlassButton.kt")
             into("com/example/a2/ui/theme")
         }
         into(layout.buildDirectory.dir("phone-link"))

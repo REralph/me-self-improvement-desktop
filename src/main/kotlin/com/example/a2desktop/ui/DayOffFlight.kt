@@ -3,12 +3,10 @@ package com.example.a2desktop.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,9 +19,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -38,8 +37,9 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlinx.coroutines.delay
 
-// The 👾 flying from its chip on the Habits card to the day the countdown goes to (2026-11-29: "the emoji of the button will come onto that date of the box ... so I know where the box is"). The page holds a
-// [DayOffFlightState]; the chip and the day's 👾 tell it where they are; the overlay [DayOffFlight] draws the emoji on its way, along a gentle arc, with a green glow. Until it lands the day's own 👾 stays hidden.
+// The 👾 flying from its button at the top (beside the phone; until 2026-12-07 a chip on the Habits card) to the day the countdown goes to (2026-11-29: "the emoji of the button will come onto that date of the
+// box ... so I know where the box is"). The page holds a [DayOffFlightState]; the button and the day's 👾 tell it where they are; the overlay [DayOffFlight] draws the emoji on its way, along a gentle arc, with a
+// soft glow round it (purple since 2026-12-09; it was a faint green disc). Until it lands the day's own 👾 stays hidden.
 // Plain Compose only, so the phone carries the very same file (only the package line differs); a parity test compares the two.
 
 /** How long the flight takes, in milliseconds (a variable so the tests can slow it down to take pictures along the way). */
@@ -65,12 +65,12 @@ fun flightPoint(from: Offset, to: Offset, t: Float): Offset {
 }
 
 /**
- * What the page, the chip and the day's cell share while a 👾 flies. [chip] and [marker] are where the chip and the day's 👾 are (in the window); [flying] is true from the moment a flight is launched until the
+ * What the page, the 👾 button and the day's cell share while a 👾 flies. [home] and [marker] are where the button and the day's 👾 are (in the window); [flying] is true from the moment a flight is launched until the
  * 👾 has landed, and the day's own 👾 stays hidden while it is.
  */
 class DayOffFlightState {
     var flying by mutableStateOf(false)
-    var chip by mutableStateOf<Rect?>(null)
+    var home by mutableStateOf<Rect?>(null)
     var marker by mutableStateOf<Rect?>(null)
     var nonce by mutableIntStateOf(0)
     var wanted by mutableStateOf(false)
@@ -93,8 +93,8 @@ class DayOffFlightState {
 val LocalDayOffFlight = staticCompositionLocalOf<DayOffFlightState?> { null }
 
 /**
- * The overlay that draws the flight: it covers the page, takes no touches, and shows the 👾 on its way from the chip to the day's cell (the cell's place is read all the way, so a grid that is still scrolling is
- * followed). [glow] is the colour of the soft disc round it; [ref] is how the app numbers it in Reference mode.
+ * The overlay that draws the flight: it covers the page, takes no touches, and shows the 👾 on its way from the button to the day's cell (the cell's place is read all the way, so a grid that is still scrolling is
+ * followed). [glow] is the colour of the soft glow round it; [ref] is how the app numbers it in Reference mode.
  */
 @Composable
 fun DayOffFlight(state: DayOffFlightState, glow: Color, modifier: Modifier = Modifier, ref: Modifier = Modifier) {
@@ -108,14 +108,14 @@ fun DayOffFlight(state: DayOffFlightState, glow: Color, modifier: Modifier = Mod
             delay(16)
             waited += 16
         }
-        // Read after the wait: opening the card moves the chip down the column, and the page has laid it out in its new place by now.
-        val from = state.chip
-        if (!state.wanted || !dayOffFlightOn() || from == null || state.marker == null) {
+        // Read after the wait: the page may still be moving things about, and the button has told its place again by now.
+        val takeOff = state.home
+        if (!state.wanted || !dayOffFlightOn() || takeOff == null || state.marker == null) {
             progress = -1f
             state.flying = false
             return@LaunchedEffect
         }
-        start = from.center
+        start = takeOff.center
         try {
             Animatable(0f).animateTo(1f, tween(DAY_OFF_FLIGHT_MS, easing = LinearEasing)) { progress = value }
         } finally {
@@ -136,8 +136,11 @@ fun DayOffFlight(state: DayOffFlightState, glow: Color, modifier: Modifier = Mod
                     .offset { IntOffset((at.x - half).roundToInt(), (at.y - half).roundToInt()) }
                     .size(36.dp)
                     .graphicsLayer { scaleX = grow; scaleY = grow }
-                    .clip(CircleShape)
-                    .background(glow.copy(alpha = 0.22f))
+                    .drawBehind {
+                        // A glow that fades to nothing: no disc with an edge.
+                        val reach = size.minDimension * 0.7f
+                        drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = 0.75f), glow.copy(alpha = 0.35f), Color.Transparent), center = center, radius = reach), reach, center)
+                    }
                     .then(ref),
                 contentAlignment = Alignment.Center,
             ) {

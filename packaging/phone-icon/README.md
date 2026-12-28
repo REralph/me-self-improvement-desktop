@@ -1,6 +1,6 @@
 # Phone icon source
 
-`foreground.png` is the Mimi phone app's launcher icon picture (its adaptive-icon foreground,
+`foreground.png` is the ME phone app's launcher icon picture (its adaptive-icon foreground,
 `mipmap-xxxhdpi/ic_launcher_foreground`, 432 × 432 px = 108 dp), converted to PNG without changes.
 The phone draws it over a plain `#0A1328` background and shows the middle 72 dp in its icon shape.
 

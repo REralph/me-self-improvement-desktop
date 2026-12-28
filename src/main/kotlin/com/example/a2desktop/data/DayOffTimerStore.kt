@@ -11,6 +11,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZonedDateTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -56,6 +57,18 @@ class DayOffTimerStore(private val file: File? = null) {
         if (pickedDate == null) return
         pickedDate = null
         save()
+    }
+
+    /**
+     * A date picked by hand whose moment has gone by is no use any more, so the countdown goes back to the next days off by itself, as if Automatic had been pressed (2026-12-02: a date picked on the 27th went by on the
+     * 30th, and from then on the card only said "That time has passed" — no hours and minutes, no 👾 on the calendar — until Automatic was pressed). The moment is the picked date at [time], exactly as
+     * [com.example.a2desktop.logic.dayOffCountdown] reads it: from that moment on it is passed. Returns whether it went back.
+     */
+    fun expirePassedPick(now: ZonedDateTime): Boolean {
+        val date = pickedDate ?: return false
+        if (date.atTime(time).atZone(now.zone).isAfter(now)) return false
+        useAutomatic()
+        return true
     }
 
     private fun save() {

@@ -33,8 +33,8 @@ import kotlinx.coroutines.Job
 import org.jetbrains.skia.Bitmap
 
 /**
- * The points in a day's cell on the Calendar (2026-11-30, "show me how many plus points I've gathered or minus points on each date"): the little label itself — "+85" in green, and "−15" in red under it only when the day was short —
- * and that the month grid really puts one in the cells of the days that have a record (and none where nothing has been recorded).
+ * The points in a day's cell on the Calendar: since 2026-12-07 ONE number, the day's total out of 100 ("a grand total point of the day" — it was "+85" with "−15" under it), green from 70, amber from 40 and red
+ * below; and that the month grid really puts one in the cells of the days that have a record (and none where nothing has been recorded).
  */
 @OptIn(ExperimentalComposeUiApi::class)
 class CalendarPointsUiTest {
@@ -65,20 +65,26 @@ class CalendarPointsUiTest {
         return n
     }
 
-    @Test fun thePlusIsGreenAndTheMinusIsRedAndOnlyThereWhenTheDayWasShort() {
-        val (shortBounds, shortShot) = label(CellPoints(85, 15))
-        val (fullBounds, fullShot) = label(CellPoints(100, 0))
-        assertTrue(shortShot.count { a, r, g, b -> a > 150 && g > 170 && r < 150 && b < 150 } > 10, "the plus is green")
-        assertTrue(shortShot.count { a, r, g, b -> a > 150 && r > 200 && g < 130 && b < 140 } > 5, "the minus is red")
-        assertTrue(fullShot.count { a, r, g, b -> a > 150 && g > 170 && r < 150 && b < 150 } > 10, "a full day has its plus")
-        assertTrue(fullShot.count { a, r, g, b -> a > 150 && r > 200 && g < 130 && b < 140 } == 0, "and no minus: nothing red")
-        assertTrue(shortBounds.height > fullBounds.height + 8f, "the minus is a line of its own under the plus (${shortBounds.height} against ${fullBounds.height})")
+    // The three colours a total is written in: green, amber, red (dayTotalColour), counted only where the pixel is solid.
+    private fun Bitmap.green() = count { a, r, g, b -> a > 150 && g > 170 && r < 150 && b < 200 }
+    private fun Bitmap.amber() = count { a, r, g, b -> a > 150 && r > 200 && g > 160 && b < 130 }
+    private fun Bitmap.red() = count { a, r, g, b -> a > 150 && r > 200 && g < 130 && b < 140 }
+
+    @Test fun theCellShowsOneTotalColouredByHowGoodTheDayWas() {
+        val shots = listOf(CellPoints(100, 0), CellPoints(85, 15), CellPoints(50, 50), CellPoints(15, 85)).map { label(it) }
+        val (full, good, middling, poor) = shots.map { it.second }
+        assertTrue(full.green() > 10 && full.amber() == 0 && full.red() == 0, "a full day is green")
+        assertTrue(good.green() > 10 && good.red() == 0, "85 is green too, and nothing red says what was missed (${good.red()})")
+        assertTrue(middling.amber() > 10 && middling.green() == 0 && middling.red() == 0, "50 is amber")
+        assertTrue(poor.red() > 10 && poor.green() == 0 && poor.amber() == 0, "15 is red")
+        val heights = shots.map { it.first.height }
+        assertTrue(heights.max() - heights.min() < 1f, "one line, whatever the day was: $heights")
     }
 
     @Test fun aCellForADayAwayFromTheMonthIsFainter() {
         val (_, bright) = label(CellPoints(85, 15), fade = 1f)
         val (_, faint) = label(CellPoints(85, 15), fade = 0.35f)
-        assertTrue(bright.count { a, r, g, b -> a > 150 && g > 170 && r < 150 && b < 150 } > faint.count { a, r, g, b -> a > 150 && g > 170 && r < 150 && b < 150 }, "fainter when faded")
+        assertTrue(bright.green() > faint.green(), "fainter when faded")
     }
 
     // ---- the month grid ----
@@ -121,7 +127,7 @@ class CalendarPointsUiTest {
         val (shot, grid) = calendar(VitaminStore(null).also { it.ensureStarted(today.minusDays(5)) }) // ticking began on 10 Oct
         fun marks(row: Int, col: Int) = shot.count(cellRight(grid, row, col)) { a, r, g, b -> a > 150 && ((g > 170 && r < 150 && b < 150) || (r > 200 && g < 130 && b < 140)) }
         // October 2026 starts on a Thursday: the weeks shown are 28 Sep-4 Oct, 5-11 Oct, 12-18 Oct, 19-25 Oct.
-        assertTrue(marks(2, 0) > 10, "Monday 12 October has a record (ticking began on the 10th, nothing was ticked): it shows its +0 and its −100")
+        assertTrue(marks(2, 0) > 10, "Monday 12 October has a record (ticking began on the 10th, nothing was ticked): it shows its total, 0, in red")
         assertTrue(marks(1, 6) > 10, "Sunday 11 October too")
         assertTrue(marks(0, 3) == 0, "Thursday 1 October is before ticking began: no record, no points (${marks(0, 3)})")
         assertTrue(marks(3, 4) == 0, "and Friday 23 October is still to come (${marks(3, 4)})")

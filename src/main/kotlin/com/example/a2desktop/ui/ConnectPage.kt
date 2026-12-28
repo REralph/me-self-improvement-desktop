@@ -45,7 +45,7 @@ private const val URL_CREDENTIALS = "https://console.cloud.google.com/apis/crede
 
 /**
  * The Connect Gmail view of the Jobs page (opened by the button in the Jobs header, PC7.1; **Back to Jobs** returns): where the Gmail mailboxes
- * are connected, and where it says plainly whether Mimi is connected and to which address. A banner at the top says it; under it come the
+ * are connected, and where it says plainly whether ME is connected and to which address. A banner at the top says it; under it come the
  * one-time Google setup (until it is done), one card per mailbox with its Connect / Scan now / Disconnect buttons, and a box to add another
  * address. What is found in the mail is shown on the Jobs page. Lives on this PC only; needs no phone.
  */
@@ -84,7 +84,7 @@ private fun StatusBanner(store: JobsStore) {
                     Text("Connected", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MAIL_CONNECTED_GREEN)
                     connected.forEach { Text(it.email, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold) }
                     Text(
-                        "Mimi can read this mailbox (read-only: it can't send, delete or change anything). What it finds is on the Jobs page.",
+                        "ME can read this mailbox (read-only: it can't send, delete or change anything). What it finds is on the Jobs page.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp),
                     )
                 } else {
@@ -110,16 +110,16 @@ private fun SetupCard(store: JobsStore) {
     GlassCard(modifier = Modifier.fillMaxWidth().devRef("8.3", "Gmail setup")) {
         CardTitle("One-time setup")
         Text(
-            "Mimi reads your email through Google's own sign-in, read-only: it can't send, delete or change anything, and your password never goes through Mimi. " +
+            "ME reads your email through Google's own sign-in, read-only: it can't send, delete or change anything, and your password never goes through ME. " +
                 "Google asks you to make a small \"client file\" for that — about five minutes, once. The pages open in your browser.",
             style = MaterialTheme.typography.bodyMedium,
         )
         Column(modifier = Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SetupStep("1", "Create a project (any name, e.g. Mimi) — or use one you already have.", "Open Google Cloud") { store.openUrl(URL_NEW_PROJECT) }
+            SetupStep("1", "Create a project (any name, e.g. ME) — or use one you already have.", "Open Google Cloud") { store.openUrl(URL_NEW_PROJECT) }
             SetupStep("2", "Turn on the Gmail API for that project.", "Open the Gmail API page") { store.openUrl(URL_GMAIL_API) }
             SetupStep("3", "Set up the consent screen: choose External, and add your Gmail address as a test user.", "Open the consent screen") { store.openUrl(URL_CONSENT) }
             SetupStep("4", "Create credentials → OAuth client ID → Application type \"Desktop app\", then download its JSON file.", "Open Credentials") { store.openUrl(URL_CREDENTIALS) }
-            SetupStep("5", "Leave the downloaded file in your Downloads folder — Mimi finds it below — or put it in Mimi's folder as gmail-client.json.", "Open Mimi's folder") { store.openFolder(store.appFolder) }
+            SetupStep("5", "Leave the downloaded file in your Downloads folder — ME finds it below — or put it in ME's folder as gmail-client.json.", "Open ME's folder") { store.openFolder(store.appFolder) }
         }
         store.downloadedClients.forEach { found ->
             Row(modifier = Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {

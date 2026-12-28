@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -41,13 +42,17 @@ import androidx.compose.ui.zIndex
 import com.example.a2.ui.calendar.CALENDAR_ROW_DP
 import com.example.a2.ui.calendar.GRID_VISIBLE_ROWS
 import com.example.a2.ui.calendar.JUMP_ANIMATED_ROWS
+import com.example.a2.ui.calendar.DayReveal
 import com.example.a2.ui.calendar.MonthJump
 import com.example.a2.ui.calendar.ScrollingWeeks
 import com.example.a2.ui.calendar.firstOfMonthColumn
 import com.example.a2.ui.calendar.gridAnchor
+import com.example.a2.ui.calendar.gridRowOf
 import com.example.a2.ui.calendar.gridRowMonday
 import com.example.a2.ui.calendar.gridWeeks
+import com.example.a2.ui.calendar.mondayOf
 import com.example.a2.ui.calendar.monthShownAt
+import com.example.a2.ui.theme.DayLightState
 import com.example.a2.ui.theme.SELECT_FILL_ALPHA
 import com.example.a2.ui.calendar.monthStartRow
 import com.example.a2.ui.theme.selectedDay
@@ -74,7 +79,7 @@ class PhoneMonthScrollTest {
     private val november = YearMonth.of(2026, 11)
     private val december = YearMonth.of(2026, 12)
     private val rowPx = CALENDAR_ROW_DP.toFloat()
-    private val topPx = 40f // what sits above the grid on the page (the top row and the weekday names)
+    private val topPx = 48f // what sits above the grid on the page (the top row and the weekday names: 40) and the little room kept for a month's name (8)
     private val width = 360
     private val sideInset = 8f
     private val columnPx = (width - 2 * sideInset) / 7f
@@ -85,6 +90,10 @@ class PhoneMonthScrollTest {
         var present by mutableStateOf(true)
         /** The day pressed, if any: it rises with its light as on the Calendar (the tests' build switches that effect off; the pictures turn it on). */
         var selected by mutableStateOf<LocalDate?>(null)
+        /** A day the date header's arrows asked the grid to show, and the light on its way between two days. */
+        var reveal by mutableStateOf<DayReveal?>(null)
+        val light = DayLightState()
+        var moveTo by mutableStateOf<Pair<LocalDate, LocalDate>?>(null)
         val reports = mutableListOf<YearMonth>()
         var jumpsDone = 0
         val taps = mutableListOf<LocalDate>()
@@ -100,6 +109,7 @@ class PhoneMonthScrollTest {
                 val pageState = rememberScrollState()
                 page = pageState
                 Column(Modifier.verticalScroll(pageState)) {
+                    LaunchedEffect(moveTo) { moveTo?.let { (from, to) -> light.run(from, to) } }
                     Spacer(Modifier.height(40.dp))
                     if (present) {
                         val state = rememberLazyListState(initialFirstVisibleItemIndex = monthStartRow(gridAnchor(today), shown))
@@ -111,6 +121,8 @@ class PhoneMonthScrollTest {
                             onMonthShown = { shown = it; reports += it },
                             onJumpDone = { jumpsDone++ },
                             state = state,
+                            reveal = reveal,
+                            light = light,
                             modifier = Modifier.onGloballyPositioned { bounds = it.boundsInRoot() },
                         ) { monday, rowModifier ->
                             // The week with the selected day is drawn above the others, as on the Calendar.
@@ -221,9 +233,9 @@ class PhoneMonthScrollTest {
         // November 2026 needs six rows, December five and February 2027 only four: the grid is the same height for all of them.
         listOf(november, december, YearMonth.of(2027, 2)).forEach { month ->
             rig(month) {
-                assertEquals(GRID_VISIBLE_ROWS * rowPx, bounds.height, 0.5f, "$month: six rows of $rowPx")
+                assertEquals(GRID_VISIBLE_ROWS * rowPx + (topPx - 40f), bounds.height, 0.5f, "$month: six rows of $rowPx, and the little room above them for a month's name")
                 assertEquals(width.toFloat(), bounds.width, 0.5f)
-                assertEquals(topPx, bounds.top, 0.5f)
+                assertEquals(40f, bounds.top, 0.5f)
                 assertEquals(monthStartRow(anchor, month), top, "$month rests with its first week at the top")
                 assertEquals(0, list!!.firstVisibleItemScrollOffset)
                 assertTrue(reports.all { it == month }, "nothing but the month itself is reported at rest: $reports")
@@ -403,6 +415,12 @@ class PhoneMonthScrollTest {
     /** Whether the neon line passes through (x, y): one of the pixels within two either side of y is its white. */
     private fun Bitmap.lineAt(x: Float, y: Float): Boolean = (-2..2).any { d -> isLine(getColor(x.toInt().coerceIn(0, width - 1), (y + d).toInt().coerceIn(0, height - 1))) }
 
+    /** The line at [y], or — where it parts round a month's name (2026-12-13) — its two halves, over and under the name's box. */
+    private fun Bitmap.lineOrBoxAt(x: Float, y: Float): Boolean {
+        val half = com.example.a2.ui.calendar.MONTH_LABEL_HALF_DP.toFloat()
+        return lineAt(x, y) || (lineAt(x, y - half) && lineAt(x, y + half))
+    }
+
     private fun Bitmap.lineAcross(x: Float, y: Float): Boolean = (-2..2).any { d -> isLine(getColor((x + d).toInt().coerceIn(0, width - 1), y.toInt().coerceIn(0, height - 1))) }
 
     private fun columnX(column: Int) = sideInset + (column + 0.5f) * columnPx
@@ -418,10 +436,10 @@ class PhoneMonthScrollTest {
         assertEquals(sideInset + 1 * columnPx, slot(LocalDate.of(2026, 12, 1)).left, 1.5f, "1 Dec: column 1")
         assertEquals(rowTop(5), slot(LocalDate.of(2026, 12, 1)).top, 0.5f, "1 Dec: the last row")
         // 1 Nov is a Sunday (column 6 of the first row, Mon 26 Oct to Sun 1 Nov): the line runs along the bottom of the October days to its left.
-        (0..5).forEach { assertTrue(bitmap.lineAt(columnX(it), rowTop(1)), "under row 0, column $it: the end of the line below the October days") }
+        (0..5).forEach { assertTrue(bitmap.lineOrBoxAt(columnX(it), rowTop(1)), "under row 0, column $it: the end of the line below the October days") }
         assertFalse(bitmap.lineAt(columnX(6), rowTop(1)), "but not under the 1st itself, which is the first day of the new month")
         // 1 December is a Tuesday (column 1 of the last row, Mon 30 Nov to Sun 6 Dec): the line runs along the top of December's days, to the right of the 1st.
-        (1..6).forEach { assertTrue(bitmap.lineAt(columnX(it), rowTop(5)), "above row 5, column $it: the top of the December days") }
+        (1..6).forEach { assertTrue(bitmap.lineOrBoxAt(columnX(it), rowTop(5)), "above row 5, column $it: the top of the December days") }
         assertFalse(bitmap.lineAt(columnX(0), rowTop(5)), "but not above Mon 30 Nov, which is still November")
         // The step down between Mon 30 Nov and Tue 1 Dec, and nowhere else down that row.
         val edge = sideInset + 1 * columnPx
@@ -435,8 +453,8 @@ class PhoneMonthScrollTest {
     @Test fun aMonthThatBeginsOnAMondayHasAStraightLineAcrossTheTopOfItsFirstRow() = rig(YearMonth.of(2027, 2)) {
         val bitmap = bitmap()
         // 1 Feb 2027 is a Monday: the grid rests with that row at the top, and the line runs along its top edge; 1 Mar is a Monday too, in the fifth row (Mon 1 Mar to Sun 7 Mar).
-        (0..6).forEach { assertTrue(bitmap.lineAt(columnX(it), rowTop(0)), "along the top of February's first row, column $it") }
-        (0..6).forEach { assertTrue(bitmap.lineAt(columnX(it), rowTop(4)), "straight across above March's first row, column $it") }
+        (0..6).forEach { assertTrue(bitmap.lineOrBoxAt(columnX(it), rowTop(0)), "along the top of February's first row, column $it") }
+        (0..6).forEach { assertTrue(bitmap.lineOrBoxAt(columnX(it), rowTop(4)), "straight across above March's first row, column $it") }
         listOf(1, 2, 3).forEach { row -> (0..6).forEach { assertFalse(bitmap.lineAt(columnX(it), rowTop(row)), "no line between rows ${row - 1} and $row") } }
     }
 
@@ -445,7 +463,7 @@ class PhoneMonthScrollTest {
         repeat(4) {
             drag(gridMiddle, -40f)
             val bitmap = bitmap()
-            val above = (0 until (topPx - 6f).toInt()).any { y -> (0 until width).any { x -> isLine(bitmap.getColor(x, y)) } }
+            val above = (0 until (topPx - 10f).toInt()).any { y -> (0 until width).any { x -> isLine(bitmap.getColor(x, y)) } }
             assertFalse(above, "nothing bright over the page above the grid, with the weeks moved ${position - monthStartRow(anchor, november) * rowPx} px")
         }
         // And the other way: scrolled back, the December line (the top of the last row) goes down past the bottom of the grid and must not show over what is under it.
@@ -453,7 +471,7 @@ class PhoneMonthScrollTest {
         repeat(3) {
             drag(gridMiddle, 40f)
             val bitmap = bitmap()
-            val below = ((topPx + GRID_VISIBLE_ROWS * rowPx + 6f).toInt() until 640).any { y -> (0 until width).any { x -> isLine(bitmap.getColor(x, y)) } }
+            val below = ((topPx + GRID_VISIBLE_ROWS * rowPx + 10f).toInt() until 640).any { y -> (0 until width).any { x -> isLine(bitmap.getColor(x, y)) } }
             assertFalse(below, "nothing bright over the page under the grid")
         }
     }
@@ -483,6 +501,56 @@ class PhoneMonthScrollTest {
             }
         } finally {
             if (before == null) System.clearProperty("a2desktop.select") else System.setProperty("a2desktop.select", before)
+        }
+    }
+
+    // ---- the date header's arrows and the light (2026-12-09) ----
+
+    @Test fun anArrowToADayOutOfViewBringsItsWeekInAndOneInViewMovesNothing() {
+        val r = Rig(today, november)
+        try {
+            val start = r.top
+            r.reveal = DayReveal(today.plusDays(1), 1)
+            r.settle()
+            assertEquals(start, r.top, "a day already in view moves nothing")
+            val below = mondayOf(today).plusWeeks(9) // well below the six rows in view
+            r.reveal = DayReveal(below, 2)
+            r.settle()
+            assertEquals(gridRowOf(anchor, below) - 5, r.top, "a day below comes in as the bottom row")
+            r.reveal = DayReveal(today, 3)
+            r.settle()
+            assertEquals(gridRowOf(anchor, today), r.top, "and one above as the top row")
+        } finally {
+            r.scene.close()
+        }
+    }
+
+    @Test fun theLightIsDrawnCrossingThePhonesGridFromOneDayToAnother() {
+        val r = Rig(today, november)
+        try {
+            val from = today
+            val to = today.plusWeeks(3)
+            val before = r.bitmap()
+            r.moveTo = from to to
+            // The middle of the boxes, one week down the same column: on the way the glow passes over it.
+            val between = r.cellBounds.getValue(today.plusWeeks(1)).center
+            fun gain(picture: Bitmap) = listOf(Offset(10f, 8f), Offset(-10f, 8f), Offset(10f, -8f), Offset(-10f, -8f)).maxOf { d ->
+                val at = between + d
+                val now = picture.getColor(at.x.toInt(), at.y.toInt())
+                val was = before.getColor(at.x.toInt(), at.y.toInt())
+                ((now shr 16) and 0xFF) - ((was shr 16) and 0xFF)
+            }
+            var brightest = 0
+            repeat(40) {
+                val frame = r.bitmap()
+                val here = gain(frame)
+                if (here > brightest) { brightest = here; r.picture("phone_light_on_its_way") }
+            }
+            assertTrue(brightest > 30, "a glow passes over the grid ($brightest)")
+            r.frames(20)
+            assertTrue(gain(r.bitmap()) <= 6, "and it has gone once it has arrived")
+        } finally {
+            r.scene.close()
         }
     }
 

@@ -39,7 +39,7 @@ fun infoFor(supplement: Supplement): SupplementInfo = when (supplement) {
     )
     Supplement.VITAMIN_D3_4000 -> SupplementInfo(
         "☀️",
-        "A high-strength vitamin D3 softgel: 4,000 IU (100 µg), which is the whole NHS daily limit in one softgel. Mimi uses it on a few winter days a week instead of the 10 µg tablet.",
+        "A high-strength vitamin D3 softgel: 4,000 IU (100 µg), which is the whole NHS daily limit in one softgel. It is used on a few winter days a week instead of the 10 µg tablet.",
         listOf(
             "The same jobs as the 10 µg tablet — calcium absorption, bones, teeth, muscles and a normally working immune system (NHS).",
             "A stronger dose some days is a way to raise a low level faster than 10 µg a day would.",
@@ -114,7 +114,7 @@ fun infoFor(supplement: Supplement): SupplementInfo = when (supplement) {
             "Used for acne in some studies; the effect is modest compared with proper treatment.",
         ),
         listOf(
-            "NHS: no more than 25 mg a day from supplements — more can lower the copper your body absorbs. One of these tablets is the whole limit, which is why Mimi plans three a week.",
+            "NHS: no more than 25 mg a day from supplements — more can lower the copper your body absorbs. One of these tablets is the whole limit, which is why three a week are planned.",
             "Take it with food (it can make you feel sick on an empty stomach), and away from iron and calcium.",
         ),
     )
@@ -162,7 +162,7 @@ fun infoFor(supplement: Supplement): SupplementInfo = when (supplement) {
             "L-theanine may soften the jitters from caffeine.",
         ),
         listOf(
-            "Mimi doesn't know the amounts on your pack and counts nothing from it in the safety check — take it as the pack says.",
+            "The amounts on your pack aren't known here, so nothing from it is counted in the safety check — take it as the pack says.",
             "Ask a pharmacist first if you take sedatives or thyroid medicine.",
         ),
     )
@@ -179,7 +179,7 @@ fun infoFor(supplement: Supplement): SupplementInfo = when (supplement) {
         ),
         listOf(
             "If you already eat plenty of protein (about 1.6–2.2 g per kg of body weight for people who lift), the extra benefit is small.",
-            "BioPerine can also raise how much of a medicine you absorb — ask a pharmacist if you take any — and Mimi keeps it away from the zinc.",
+            "BioPerine can also raise how much of a medicine you absorb — ask a pharmacist if you take any — and it is kept away from the zinc.",
         ),
     )
 }
@@ -210,7 +210,7 @@ fun infoFor(product: SupplementProduct): SupplementInfo = when (product) {
         ASHWAGANDHA_MAIN,
         ASHWAGANDHA_OTHER,
         listOf(
-            "The pack says 9,000 mg (15:1). A 15:1 extract is 15 g of root for each gram of extract, so that is about 600 mg of extract with about 30 mg of withanolides — the dose most KSM-66 trials used. Check your pack: Mimi can't see the label.",
+            "The pack says 9,000 mg (15:1). A 15:1 extract is 15 g of root for each gram of extract, so that is about 600 mg of extract with about 30 mg of withanolides — the dose most KSM-66 trials used. Check your pack: the label can't be seen from here.",
         ) + ASHWAGANDHA_CAUTIONS,
     )
     SupplementProduct.CLOVE_WATER -> SupplementInfo(
@@ -225,26 +225,28 @@ fun infoFor(product: SupplementProduct): SupplementInfo = when (product) {
     )
     SupplementProduct.CLOVE_CHEWED -> SupplementInfo(
         "🌿",
-        "A whole dried clove bud chewed slowly in the evening. It has a strong, peppery, numbing taste.",
+        "A whole dried clove bud chewed slowly in the evening, together with black pepper. The clove has a strong, peppery, numbing taste; the pepper adds its own heat.",
         listOf(
             "Eugenol, the compound that gives cloves their taste, numbs the gums: cloves are an old home remedy for toothache, and eugenol is used in dental products.",
             "Traditionally chewed to freshen the breath and settle the stomach; there is little modern research on either.",
+            "Black pepper gets its bite from piperine. As a seasoning it is mostly flavour; piperine is also the active part of the BioPerine in your amino acids, where it is there to help the body take in other things.",
         ),
         emptyList(),
-        CLOVE_CAUTIONS + "It can sting or numb the tongue and gums; don't hold a clove against the gum for long.",
+        CLOVE_CAUTIONS + "Piperine can raise how much of some medicines the body takes in, so ask a pharmacist if you take regular medicines. A lot of pepper can irritate the stomach or throat." + "It can sting or numb the tongue and gums; don't hold a clove against the gum for long.",
     )
     SupplementProduct.CHOPPED_GARLIC -> SupplementInfo(
         "🧄",
-        "Raw garlic cloves, chopped fresh. Chopping or crushing starts a reaction that makes allicin, the sulphur compound behind garlic's smell and most of what has been studied — letting it stand about ten minutes first lets it form.",
+        "Raw garlic cloves, chopped fresh and taken with honey. Chopping or crushing starts a reaction that makes allicin, the sulphur compound behind garlic's smell and most of what has been studied — letting it stand about ten minutes first lets it form.",
         listOf(
             "A long-used food and folk remedy for the heart. In trials (mostly garlic supplements rather than raw cloves) it lowered blood pressure a little in people with high blood pressure and total cholesterol slightly — the effects are modest.",
             "Allicin kills bacteria in laboratory studies, but good evidence that eating raw garlic prevents colds or infections is lacking.",
         ),
         listOf("Garlic can make blood slightly less sticky, which is why it matters with blood thinners (see below)."),
         listOf(
-            "Mimi sets no amount for it and counts nothing in the safety check — it has no limit for garlic. Take what you normally do.",
+            "No amount is set for it and nothing is counted in the safety check — there is no limit here for garlic. Take what you normally do.",
             GARLIC_NOTE,
             "It also affects bleeding a little: mention it to the surgical or dental team before an operation if you eat a lot of it.",
+            "The honey is mostly sugar — worth knowing if you watch your blood sugar or your teeth.",
         ),
     )
     SupplementProduct.CAYENNE_POWDER -> SupplementInfo(
@@ -256,7 +258,7 @@ fun infoFor(product: SupplementProduct): SupplementInfo = when (product) {
         ),
         emptyList(),
         listOf(
-            "Mimi sets no amount for it and counts nothing in the safety check — it has no limit for cayenne. Start with a pinch.",
+            "No amount is set for it and nothing is counted in the safety check — there is no limit here for cayenne. Start with a pinch.",
             CAYENNE_NOTE,
             "Ask a pharmacist first if you take a blood thinner or theophylline (an asthma medicine): cayenne may add to the thinning effect and may raise theophylline levels.",
         ),
@@ -267,7 +269,7 @@ private const val GARLIC_NOTE = "Raw garlic can upset the stomach and cause hear
 private const val CAYENNE_NOTE = "Cayenne powder (capsaicin) burns: it can irritate the mouth, stomach and gullet and make reflux worse. Start with a pinch, and take it with food if it hurts."
 
 private val CLOVE_CAUTIONS = listOf(
-    "You told Mimi you can take up to three cloves a day, shared between the clove water and the chewed one. That is your own figure, not a published limit. Mimi has no limit for cloves, so nothing here is counted in the safety check.",
+    "You said you can take up to three cloves a day, shared between the clove water and the chewed one. That is your own figure, not a published limit. There is no limit here for cloves, so nothing here is counted in the safety check.",
     "Eugenol can slow blood clotting. Whole cloves in food-sized amounts are normally fine, but ask a pharmacist or doctor first if you take a blood thinner (warfarin, apixaban, rivaroxaban, clopidogrel, daily aspirin), have a bleeding disorder or are having surgery.",
     "Keep to whole cloves: clove oil, and large amounts of clove powder, can damage the liver (children most of all) and burn the mouth and throat. Ask first if you are pregnant or breastfeeding.",
 )
@@ -295,7 +297,7 @@ fun mixNotes(text: String): List<String> {
     if (cayenne) notes += CAYENNE_NOTE
     if (garlic) notes += GARLIC_NOTE
     if (listOf(vinegar, cayenne, garlic).count { it } >= 2) notes += "Vinegar, cayenne and raw garlic together are a lot for an empty stomach and gullet. If it burns, dilute it more or take it with food."
-    if (notes.isNotEmpty()) notes += "Mimi has no limit for any of these, so none of them is counted in the safety check."
+    if (notes.isNotEmpty()) notes += "There is no limit here for any of these, so none of them is counted in the safety check."
     return notes
 }
 
@@ -310,13 +312,13 @@ private val ASHWAGANDHA_OTHER = listOf(
 )
 
 private val ASHWAGANDHA_CAUTIONS = listOf(
-    "Mimi has no limit to check it against. The UK Food Standards Agency says no safe level of ashwagandha in food supplements has been established; it advises anyone who is pregnant or has a liver condition to avoid it. Denmark banned it in 2023 and the Dutch health institute advised against it in 2024. Check the FSA website for the current UK position.",
+    "There is no limit here to check it against. The UK Food Standards Agency says no safe level of ashwagandha in food supplements has been established; it advises anyone who is pregnant or has a liver condition to avoid it. Denmark banned it in 2023 and the Dutch health institute advised against it in 2024. Check the FSA website for the current UK position.",
     "It can raise thyroid hormone levels: ask a doctor or pharmacist first if you have a thyroid condition or take thyroid medicine. Also ask first if you take sedatives, blood-pressure or diabetes medicine or immunosuppressants, or have an autoimmune condition.",
     "Stop and see a doctor if you get yellow skin or eyes, dark urine, itching or unusual tiredness — rare liver problems have been reported.",
     "Take it with a meal. It can make some people drowsy or upset their stomach, so the evening suits, and it adds to the calming effect of the L-theanine, lemon balm and magnesium already there. Most trials ran 8–12 weeks; long-term use isn't well studied.",
 )
 
-/** The popup text for something with an ingredient Mimi knows (a supplement added with the + button). */
+/** The popup text for something with an ingredient ME knows (a supplement added with the + button). */
 fun infoFor(ingredient: Ingredient): SupplementInfo = when (ingredient) {
     Ingredient.VITAMIN_C -> SupplementInfo(
         "🍊",
@@ -586,14 +588,14 @@ fun infoFor(ingredient: Ingredient): SupplementInfo = when (ingredient) {
     )
 }
 
-/** What the popup says for something Mimi has no notes on (an added supplement whose name it didn't recognise). */
+/** What the popup says for something ME has no notes on (an added supplement whose name it didn't recognise). */
 val UNKNOWN_SUPPLEMENT_INFO = SupplementInfo(
     "💊",
-    "Mimi has no notes on this one.",
+    "There are no notes on this one.",
     emptyList(),
     emptyList(),
     listOf(
-        "Take it as the pack says; Mimi has no limit for it, so it isn't counted in the safety check.",
+        "Take it as the pack says; there is no limit for it here, so it isn't counted in the safety check.",
         "Use the box above to keep your own note on why you take it.",
         "Ask a pharmacist or doctor if you take medicines or have a health condition.",
     ),

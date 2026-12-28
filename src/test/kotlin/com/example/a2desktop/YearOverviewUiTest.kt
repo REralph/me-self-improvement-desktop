@@ -10,6 +10,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import com.example.a2desktop.data.DesktopStore
 import com.example.a2desktop.data.VitaminStore
+import com.example.a2desktop.data.sampleSnapshot
 import com.example.a2desktop.link.LinkAddress
 import com.example.a2desktop.link.LinkController
 import com.example.a2desktop.link.LinkResult
@@ -62,8 +63,15 @@ class YearOverviewUiTest {
         fun hover(at: Offset) { scene.sendPointerEvent(PointerEventType.Move, at); settle() }
     }
 
+    /** The demo data with the Gym habit ending the streak, so there are short runs of it to write (healthy habits keep it since 2026-12-25; ScoringRulesTest has that rule). */
+    private fun demoStore() = DesktopStore(today).also { store ->
+        val sample = sampleSnapshot(today)
+        val streak = sample.habits.first { it.isStreakHabit }.id
+        store.applySnapshot(sample.copy(habits = sample.habits.map { if (it.name == "Gym") it.copy(breaksStreakOfHabitId = streak) else it }), fromPhone = false)
+    }
+
     private fun rig(block: (Rig) -> Unit) {
-        val store = DesktopStore(today).also { it.loadSampleData() }
+        val store = demoStore()
         val link = LinkController(store, LinkStorage(Files.createTempDirectory("a2-year").toFile()), object : SnapshotSource {
             override fun fetch(address: LinkAddress, pairingKey: String) = LinkResult.Failed("no phone in tests")
         }, CoroutineScope(Job()), Dispatchers.Unconfined)
@@ -133,24 +141,23 @@ class YearOverviewUiTest {
         return n
     }
 
-    @Test fun theMonthNameAndTheYearButtonOpenTheOverviewAndBackReturnsToTheSameMonthGrid() = rig { r ->
+    @Test fun theYearButtonOpensTheOverviewAndBackReturnsToTheSameMonthGridAndTheDateDoesNot() = rig { r ->
         assertTrue(r.has("1.2") && !r.has("1.10"), "the month grid shows to begin with")
+        val header = r.group("1.1")
+        r.click(Offset(header.left + 40f, header.top + 22f)) // the date: it goes to today (2026-12-14), it no longer opens the year
+        assertTrue(r.has("1.2") && !r.has("1.10"), "pressing the date does not open the year")
         val before = r.bitmap()
         val grid = r.group("1.2")
 
-        val header = r.group("1.1")
-        r.click(Offset(header.left + 40f, header.top + 22f)) // the month's name, as on the phone
-        assertTrue(r.has("1.10") && !r.has("1.2"), "the month's name opens the year in place of the month grid")
+        r.click(r.group("1.1.1").center) // the Year button
+        assertTrue(r.has("1.10") && !r.has("1.2"), "the Year button opens the year in place of the month grid")
+        assertTrue(r.has("1.9") && r.has("1.11"), "with its header and its colour key")
         r.click(r.group("1.9.4").center) // Back to calendar
         assertTrue(r.has("1.2") && !r.has("1.10"), "Back returns to the month grid")
         val after = r.bitmap()
         for (x in grid.left.toInt() until grid.right.toInt() step 3) for (y in grid.top.toInt() until grid.bottom.toInt() step 3) {
             assertEquals(before.getColor(x, y), after.getColor(x, y), "the same month grid as before at ($x, $y)")
         }
-
-        r.click(r.group("1.1.1").center) // the Year button
-        assertTrue(r.has("1.10") && !r.has("1.2"), "the Year button opens it too")
-        assertTrue(r.has("1.9") && r.has("1.11"), "with its header and its colour key")
     }
 
     @Test fun theArrowsStepTheYearAndThisYearComesBack() = rig { r ->
@@ -207,7 +214,7 @@ class YearOverviewUiTest {
         }
     }
 
-    @Test fun theMiddleOfASquareHoldsAFaintWashOfItsColourAndTwoThinLinesAtEachEndAndNothingInTheCentre() = rig { r ->
+    @Test fun aSquareIsFilledAllTheWayWithItsColourAndGlowsInTheMiddle() = rig { r ->
         r.click(r.group("1.1.1").center)
         val table = r.group("1.10")
         val shot = r.bitmap()
@@ -225,26 +232,28 @@ class YearOverviewUiTest {
         val centreX = left + width / 2f
         val top = rows.top(date.dayOfMonth)
         val centreY = rows.centre(date.dayOfMonth)
-        val tube = brightness(shot.rgb(centreX, top + 2.5f)) // on the tube, its white-hot hairline
-        val falling = brightness(shot.rgb(centreX, top + 5f)) // just inside it: the light falling inwards
-        val middle = shot.rgb(centreX, centreY) // the middle of the square
         val page = brightness(shot.rgb(squareLeft(table, 12) + width / 2f, centreY)) // an empty square in December: the page itself
+        val tube = brightness(shot.rgb(centreX, top + 2.5f)) // on the tube, its white-hot hairline
         assertTrue(tube > 0.6f, "the tube is bright ($tube)")
-        assertTrue(falling > page + 0.12f, "with light falling inwards from it ($falling against $page for the page)")
-        // The middle is a faint wash of the habit's colour: lighter than the page, nowhere near a filled square, and in the habit's hue (2026-11-30: "a slight shade of the colour in the middle, very transparent").
-        assertTrue(brightness(middle) in (page + 0.03f)..(page + 0.22f), "the middle holds a faint wash (${brightness(middle)} against $page for the page)")
-        assertEquals(streak.id, nearestHue(middle, linked).id, "in the habit's own colour")
-        assertTrue(hsb(middle)[1] > 0.4f, "and a coloured one, not a grey (${hsb(middle)[1]})")
-        // Two thin lines at each end ("multiple lines inside each"), brighter than the wash between them: the nearest to the end stands 1.6 dp (the clear space) + 5 dp in, the next 5.5 dp further.
-        fun line(x: Float) = maxOf(brightness(shot.rgb(left + x, centreY)), brightness(shot.rgb(left + x + 1f, centreY)))
-        val gap = brightness(shot.rgb(left + 9.4f, centreY))
-        assertTrue(line(6.1f) > gap + 0.25f && line(11.6f) > gap + 0.25f, "two lines stand at the left end, with the wash between them (${line(6.1f)}, ${line(11.6f)} against $gap)")
-        assertTrue(line(width - 7.1f) > gap + 0.25f && line(width - 12.6f) > gap + 0.25f, "and two at the right end (${line(width - 7.1f)}, ${line(width - 12.6f)} against $gap)")
-        // Near the middle there is none: that is the number's room.
-        assertTrue(brightness(shot.rgb(left + width * 0.35f, centreY)) < 0.3f && brightness(shot.rgb(left + width * 0.65f, centreY)) < 0.3f, "no line crosses the middle")
-        // The tube is the habit's own colour, paler towards white: no more saturated than the habit's colour.
-        val plain = hsb(streak.colorArgb and 0xFFFFFF)
-        assertTrue(hsb(shot.rgb(centreX, top + 2.5f))[1] < plain[1] + 0.05f, "the tube is no more saturated than the habit's colour (it is whitened a little)")
+        // 2026-12-08, "fill it up all the way": right across the middle of the square, end to end, the colour is there — strong, in the habit's hue, with no gap and no see-through stretch.
+        var x = left + 4f
+        while (x < left + width - 4f) {
+            val c = shot.rgb(x, centreY)
+            assertTrue(brightness(c) > page + 0.35f, "filled at ${x - left} of $width (${brightness(c)} against $page for the page)")
+            assertTrue(hsb(c)[1] > 0.4f, "with colour, not grey, at ${x - left} (${hsb(c)[1]})")
+            assertEquals(streak.id, nearestHue(c, linked).id, "in the habit's own colour at ${x - left}")
+            x += 2f
+        }
+        // "so that even in the middle section it has that neon effect": the very middle is lit brighter than half way to the end.
+        // (Measured as how light it looks: the habit's strongest channel is already full in the middle, so "brightness" alone would not tell them apart.)
+        fun light(c: Int): Float = (0.299f * ((c shr 16) and 0xFF) + 0.587f * ((c shr 8) and 0xFF) + 0.114f * (c and 0xFF)) / 255f
+        val middle = light(shot.rgb(centreX, centreY))
+        val aside = light(shot.rgb(left + width * 0.14f, centreY))
+        assertTrue(middle > aside + 0.06f, "the middle glows ($middle against $aside nearer the end)")
+        // The two thin lines that used to stand at each end are gone: no step in brightness where they were.
+        val atLine = brightness(shot.rgb(left + 11.6f, centreY))
+        val beside = brightness(shot.rgb(left + 9.4f, centreY))
+        assertTrue(kotlin.math.abs(atLine - beside) < 0.08f, "no line at the old place ($atLine against $beside)")
     }
 
     @Test fun severalHabitsInADayShareOneTubeWithNoBlackLineBetweenThemAndTheColourRunsFromOneToTheNext() = rig { r ->
@@ -271,6 +280,24 @@ class YearOverviewUiTest {
             val bottom = top + rows.height(date.dayOfMonth) - 3.5f
             val mid = left + width / 2f
             assertTrue(brightness(shot.rgb(mid, bottom)) > 0.35f, "$date: and under the middle too")
+            // 2026-12-08, "half on one side and half the other side": across the middle of the square each habit fills its own part, right up to near the join, with nothing dark between them.
+            val centreY = rows.centre(date.dayOfMonth)
+            habits.forEachIndexed { i, habit ->
+                val part = width / habits.size
+                for (at in listOf(0.2f, 0.3f)) {
+                    // Away from the number, which sits in the middle of the part, from each side of it.
+                    for (place in listOf(left + part * (i + at), left + part * (i + 1f - at))) {
+                        val c = shot.rgb(place, centreY)
+                        assertTrue(brightness(c) > 0.45f, "$date: ${habit.name}'s part is filled at ${place - left} of $width (${brightness(c)})")
+                        assertEquals(habit.id, nearestHue(c, linked).id, "$date: ${habit.name}'s part is its own colour at ${place - left} of $width")
+                    }
+                }
+            }
+            var across = left + 4f
+            while (across < left + width - 4f) {
+                assertTrue(brightness(shot.rgb(across, centreY)) > 0.35f, "$date: no dark line across the middle at ${across - left} of $width")
+                across += 2f
+            }
             // The colour runs from the first habit's to the last one's: each end of the light has its own habit's hue.
             val first = nearestHue(shot.rgb(left + width * 0.5f / habits.size, top + 5f), linked)
             val last = nearestHue(shot.rgb(left + width * (habits.size - 0.5f) / habits.size, top + 5f), linked)
@@ -317,7 +344,7 @@ class YearOverviewUiTest {
 
     private fun days2026() = generateSequence(LocalDate.of(2026, 1, 1)) { it.plusDays(1) }.takeWhile { it.year == 2026 }.toList()
 
-    /** The white writing inside a square, clear of its rim and of the thin lines at its ends: how many pixels of it, and how wide it is (0 when there is none). The numbers are the only near-white in a band's middle — the tube, the lines and their hot cores are all within 13 dp of the ends. */
+    /** The white writing inside a square, clear of its rim: how many pixels of it, and how wide it is (0 when there is none). The numbers are the only near-white in a band's middle — the fill and its glow keep their colour, and the tube's hot core is on the rim. */
     private class Ink(val pixels: Int, val width: Int)
 
     private fun Bitmap.inkIn(table: Rect, rows: Rows, date: LocalDate): Ink {
@@ -393,7 +420,7 @@ class YearOverviewUiTest {
     }
 
     @Test fun theStreakNumbersAreTheSameRunLengthsThePhonesMathsGives() {
-        val store = DesktopStore(today).also { it.loadSampleData() }
+        val store = demoStore()
         val streak = store.streakHabit!!
         val start = store.earliestTracked!!
         val byDate = generateSequence(start) { it.plusDays(1) }.takeWhile { !it.isAfter(today) }.associateWith { store.habitsOn(it) }

@@ -437,7 +437,7 @@ class InteropTest {
         // The skin-care and supplements code is copied between the projects too: the same planners and record on both, with only the
         // package names different.
         fun same(line: String) = line.replace("com.example.a2desktop.logic", "com.example.a2.care").replace("com.example.a2desktop.link", "com.example.a2.link")
-        listOf("SkinCare.kt", "Supplements.kt", "WorkSchedule.kt", "CareState.kt", "CareDay.kt", "SkinNote.kt", "AddedSupplements.kt").forEach { name ->
+        listOf("SkinCare.kt", "Supplements.kt", "WorkSchedule.kt", "CareState.kt", "CareDay.kt", "AddedSupplements.kt").forEach { name ->
             assertEquals(
                 code("build/phone-link/com/example/a2/care/$name"),
                 code("src/main/kotlin/com/example/a2desktop/logic/$name").map(::same),

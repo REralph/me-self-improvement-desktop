@@ -116,7 +116,7 @@ fun JobsPage(store: JobsStore, onOpenConnect: () -> Unit = {}) {
             GlassCard(modifier = Modifier.fillMaxWidth().devRef("7.8", "Jobs in your folder")) {
                 CardTitle("Your jobs — the one you applied for most recently first")
                 Text(
-                    "Every folder in 1. Jobs Applying to now is a job, and so is every application Mimi finds in your email that has no folder. They are in " +
+                    "Every folder in 1. Jobs Applying to now is a job, and so is every application ME finds in your email that has no folder. They are in " +
                         "the order you applied (from the first email about it, or when its folder was made), so 1 is the newest — and the numbers move as " +
                         "new applications come in. Tick the boxes beside the numbers — or press on one and drag down (or up) over the others — to change " +
                         "the status of several jobs at once, or to delete them from this list. Unsuccessful jobs from over a month ago sit at the very bottom.",
@@ -154,7 +154,7 @@ fun JobsPage(store: JobsStore, onOpenConnect: () -> Unit = {}) {
 /**
  * The bar that floats at the bottom of the Jobs page (PC7.10) while jobs are ticked: how many, then one press lights a stage box on all of them ([onMark]), sends
  * them back to what their emails say ([onUseEmails]), deletes them, or unticks them. It stays in view however far down the table you are.
- * **Delete** asks first, in the bar itself: it takes the jobs off Mimi's list for good and never touches a folder on disk, and says so.
+ * **Delete** asks first, in the bar itself: it takes the jobs off ME's list for good and never touches a folder on disk, and says so.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -169,7 +169,7 @@ private fun SelectionBar(count: Int, onMark: (JobStatus) -> Unit, onUseEmails: (
         ) {
             if (confirming) {
                 Text(
-                    "Delete ${if (count == 1) "this job" else "these $count jobs"} from Mimi's list for good? Your folders are not touched.",
+                    "Delete ${if (count == 1) "this job" else "these $count jobs"} from ME's list for good? Your folders are not touched.",
                     style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
                 )
                 TextButton(onClick = onDelete) { Text("Yes, delete", color = MaterialTheme.colorScheme.error) }

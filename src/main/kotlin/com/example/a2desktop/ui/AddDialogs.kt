@@ -17,6 +17,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -156,6 +157,28 @@ private fun AlreadyDoneRow(checked: Boolean, onChange: (Boolean) -> Unit) {
         Checkbox(checked = checked, onCheckedChange = onChange)
         Text("Already done — show it in full colour", style = MaterialTheme.typography.bodyMedium)
     }
+}
+
+/**
+ * "Add" (PC1.4.18, 2026-12-02): the choice behind the + at the bottom of the To do card — **Event** or **Task** — as the phone's own "Add" choice is (its `AddChooserDialog`, "Event" and "Task"). It only sends you on to
+ * the two forms, [AddEventDialog] (PC1.4.18.1) and [AddTaskDialog] (PC1.4.18.2); it is not a form itself. The Journal card's own Add task button (PC1.4.5) is gone: adding a task is done here now.
+ */
+@Composable
+fun AddChooserDialog(onEvent: () -> Unit, onTask: () -> Unit, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Add") },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth().devRef("1.4.18", "Add choice window", window = true), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = onEvent, modifier = Modifier.fillMaxWidth().devRef("1.4.18.1", "Add an event")) { Text("Event") }
+                Text("Something on a day: a friend, an errand, an appointment.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = onTask, modifier = Modifier.fillMaxWidth().devRef("1.4.18.2", "Add a task")) { Text("Task") }
+                Text("Something to do, once or every so often.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
+    )
 }
 
 /**

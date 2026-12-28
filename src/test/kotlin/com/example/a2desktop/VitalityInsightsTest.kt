@@ -114,6 +114,29 @@ class VitalityInsightsTest {
         assertTrue(VitalityStore(f).points.isEmpty(), "'Use the usual' puts every dose back")
     }
 
+    @Test fun pointsGivenToTheGarlicBeforeItWasRenamedStillCount() {
+        val name = Supplement.GARLIC.short
+        assertEquals("Chopped garlic and honey", name)
+        assertEquals(7, dosePointsOf(name, mapOf("Garlic" to 7)), "given under the old name")
+        assertEquals(2, dosePointsOf(name, mapOf("Garlic" to 7, name to 2)), "a newer value wins")
+        val store = VitalityStore(File(Files.createTempDirectory("a2-renamed").toFile(), "vitality.json"))
+        store.setPoints("Garlic", 7)
+        store.setPoints(name, FALLBACK_DOSE_POINTS)
+        assertTrue(store.points.isEmpty(), "going back to the usual takes the old name's value with it: ${store.points}")
+    }
+
+    @Test fun pointsGivenToTheCloveBeforeItHadBlackPepperStillCount() {
+        val name = Supplement.CLOVE.short
+        assertEquals("Clove and black pepper", name)
+        assertEquals(7, dosePointsOf(name, mapOf("Clove" to 7)), "given under the old name")
+        assertEquals(2, dosePointsOf(name, mapOf("Clove" to 7, name to 2)), "a newer value wins")
+        assertEquals(FALLBACK_DOSE_POINTS, dosePointsOf(name, emptyMap()), "worth what it was when nothing is given")
+        val store = VitalityStore(File(Files.createTempDirectory("a2-renamed").toFile(), "vitality.json"))
+        store.setPoints("Clove", 7)
+        store.setPoints(name, FALLBACK_DOSE_POINTS)
+        assertTrue(store.points.isEmpty(), "going back to the usual takes the old name's value with it: ${store.points}")
+    }
+
     // ---- the tally ----
 
     @Test fun theTallyAddsUpTodayTheWeekAndTheBlueRun() {

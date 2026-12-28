@@ -72,8 +72,8 @@ class PageHeaderTest {
         var time = 0L
     }
 
-    private fun rig(width: Int, height: Int = 700): Rig {
-        val store = DesktopStore(LocalDate.of(2026, 11, 20)).also { it.loadSampleData() }
+    private fun rig(width: Int, height: Int = 700, today: LocalDate = LocalDate.of(2026, 11, 20)): Rig {
+        val store = DesktopStore(today).also { it.loadSampleData() }
         val dir = Files.createTempDirectory("a2-header-ui").toFile()
         val link = LinkController(store, LinkStorage(dir), NoPhone(), CoroutineScope(Job()), Dispatchers.Unconfined)
         val dev = DevMode()
@@ -131,8 +131,9 @@ class PageHeaderTest {
         try {
             val header = assertNotNull(r.where("1.1"), "the Calendar's page header (PC1.1)")
             val year = assertNotNull(r.where("1.1.1"), "the Year button (PC1.1.1)")
+            val life = assertNotNull(r.where("1.1.5"), "the Life button (PC1.1.5)")
             assertTrue(header.height < 90f, "one row: ${header.height} dp tall")
-            assertTrue(year.right > header.right - 8f, "the buttons are at the right end")
+            assertTrue(life.right > header.right - 16f && year.right <= life.left, "Year and Life together at the right end: $year $life in $header")
             assertTrue(year.bottom <= header.bottom + 1f && year.top >= header.top, "inside the header")
             r.shot("header_wide")
         } finally {
@@ -141,28 +142,26 @@ class PageHeaderTest {
     }
 
     @Test fun theLongDateHeadingStaysBesideTheButtonsAndTheGridDoesNotMove() {
-        // 2026-11-20 is a Friday: while November is in view the heading is "Friday 20th November (11) 2026" — far wider than "November 2026" was.
+        // 2026-11-20 is a Friday: while November is in view the heading is "Friday 20th November(11)  2026" with the time on the same row.
         val r = rig(1360, 860)
         try {
             val header = assertNotNull(r.where("1.1"), "the Calendar's page header (PC1.1)")
             val year = assertNotNull(r.where("1.1.1"), "the Year button")
+            val life = assertNotNull(r.where("1.1.5"), "the Life button")
+            val date = assertNotNull(r.where("1.1.4"), "the date")
+            val clock = assertNotNull(r.where("1.1.3"), "the time")
             val gridWithLongTitle = assertNotNull(r.where("1.2"), "the month grid").top
             assertTrue(header.height < 90f, "still one row: the buttons did not drop under the heading (${header.height} dp)")
-            assertTrue(year.right > header.right - 8f && year.top >= header.top && year.bottom <= header.bottom + 1f, "the buttons are at the right end of the same row")
-            // The heading's ink: the right-most light pixel in the title's line, left of the buttons.
-            r.settle()
-            val picture = r.bitmap()
-            var inkRight = header.left
-            for (y in (header.top + 2f).toInt() until (header.top + 30f).toInt()) for (x in header.left.toInt() until (year.left - 150f).toInt()) {
-                val c = picture.getColor(x, y)
-                if (((c shr 16) and 0xFF) > 170 && ((c shr 8) and 0xFF) > 170 && (c and 0xFF) > 170 && x > inkRight) inkRight = x.toFloat()
-            }
-            assertTrue(inkRight - header.left > 200f, "a long heading (it is ${inkRight - header.left} dp wide)")
-            assertTrue(inkRight < year.left - 150f + 1f, "and it ends before the buttons begin")
+            assertTrue(life.right > header.right - 16f && year.top >= header.top && life.bottom <= header.bottom + 1f, "the buttons are at the right end of the same row")
+            assertTrue(date.right <= clock.left && kotlin.math.abs(date.center.y - clock.center.y) < 6f, "the time is on the date's row, after it: $date $clock")
+            assertTrue(date.width + clock.width > 200f, "a long heading (${date.width + clock.width} dp wide)")
+            assertTrue(clock.right < year.left, "and it ends before the buttons begin: $clock, $year")
             r.shot("header_long_date")
             // Another month has a shorter heading ("December (12) 2026"); the grid must be exactly where it was.
-            r.clickAt(year.left - 24f, year.center.y) // the › button, just left of Year: the next month
-            r.settle(20)
+            val middle = assertNotNull(r.where("1.2")).center
+            r.scene.sendPointerEvent(PointerEventType.Move, middle)
+            r.scene.sendPointerEvent(PointerEventType.Scroll, middle, scrollDelta = Offset(0f, 30f))
+            r.settle(30)
             val gridWithShortTitle = assertNotNull(r.where("1.2"), "the month grid").top
             assertEquals(gridWithLongTitle, gridWithShortTitle, 0.5f, "the grid is in the same place under a short heading as under the long one")
             r.shot("header_short_date")
@@ -171,19 +170,37 @@ class PageHeaderTest {
         }
     }
 
-    @Test fun inANarrowWindowTheButtonsDropUnderTheMonthNameInsteadOfSqueezingIt() {
+    @Test fun theLongestHeadingThereCanBeStillFitsBesideTheButtonsAtTheSmallestWindow() {
+        // Since 2026-12-21 the weekday is in full: "Wednesday 30th September(9)  2026" is the longest the heading gets (2026-09-30 is a Wednesday), and the window cannot be narrower than 1060 dp (Main.kt minimumSize).
+        val r = rig(1060, 700, LocalDate.of(2026, 9, 30))
+        try {
+            val header = assertNotNull(r.where("1.1"), "the Calendar's page header (PC1.1)")
+            val year = assertNotNull(r.where("1.1.1"), "the Year button")
+            val date = assertNotNull(r.where("1.1.4"), "the date")
+            val clock = assertNotNull(r.where("1.1.3"), "the time")
+            r.shot("header_longest_date_smallest_window")
+            assertTrue(header.height < 90f, "still one row: the buttons did not drop under the heading (${header.height} dp)")
+            assertTrue(date.right <= clock.left && kotlin.math.abs(date.center.y - clock.center.y) < 6f, "the time is on the date's row, after it: $date $clock")
+            assertTrue(clock.right < year.left, "and it ends before the buttons begin: $clock, $year")
+            assertTrue(date.height < 40f, "the date is on one line (${date.height} dp high)")
+        } finally {
+            r.scene.close()
+        }
+    }
+
+    @Test fun inANarrowWindowTheButtonsAndTheDateNeverSqueezeOrCoverEachOther() {
         val r = rig(1047) // the window in the screenshot that showed "No-ve-m-be-r" one letter to a line
         try {
             val header = assertNotNull(r.where("1.1"), "the page header")
+            val date = assertNotNull(r.where("1.1.4"), "the date")
+            val clock = assertNotNull(r.where("1.1.3"), "the time")
             val year = assertNotNull(r.where("1.1.1"), "the Year button")
+            val life = assertNotNull(r.where("1.1.5"), "the Life button")
             val grid = assertNotNull(r.where("1.2"), "the month grid")
             r.shot("header_narrow")
-            assertTrue(header.width < 300f, "this is the narrow middle column: ${header.width} dp")
-            // The old header was a strip of one letter a line, over 300 dp tall; now it is the name, its subtitle and a row of buttons.
-            assertTrue(header.height < 170f, "the name is on one line: header is ${header.height} dp tall")
-            assertTrue(header.height > 90f, "and the buttons are on a line of their own under it: ${header.height} dp")
-            assertTrue(year.top >= header.top + 55f, "the Year button is under the name and its subtitle (it is at ${year.top - header.top} dp)")
-            assertTrue(year.left >= header.left && year.right <= header.right + 1f, "and inside the column")
+            for (part in listOf(date, clock, year, life)) assertTrue(part.left >= header.left && part.right <= header.right + 1f, "inside the header: $part in $header")
+            for (words in listOf(date, clock)) assertTrue(words.right <= year.left + 1f || words.bottom <= year.top + 1f, "the buttons are beside the words or under them: $words and $year")
+            assertTrue(header.height < 170f, "nothing is broken up letter by letter: the header is ${header.height} dp tall")
             assertTrue(grid.top >= header.bottom - 1f, "the month grid starts under the header")
         } finally {
             r.scene.close()
@@ -212,12 +229,14 @@ class PageHeaderTest {
         }
     }
 
-    @Test fun theMonthNameIsStillAButtonThatOpensTheYear() {
-        // Only its look and place moved: the title stays the click target (PC1.1.1 is the Year button beside it; the name opens the same Year view).
+    @Test fun theDateTheTimeAndTheYearAndLifeButtonsAreAllThereInANarrowWindow() {
+        // Pressing the date goes to today (2026-12-14); Year and Life are the buttons beside it.
         val r = rig(1047)
         try {
             assertNotNull(r.where("1.1"))
+            assertNotNull(r.where("1.1.4"))
             assertNotNull(r.where("1.1.1"))
+            assertNotNull(r.where("1.1.5"))
         } finally {
             r.scene.close()
         }

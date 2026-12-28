@@ -254,7 +254,7 @@ class DiagnosticsTest {
         File(dir, "running.marker").delete()
     }
 
-    // ---- really ending when told to close (2026-11-30: Mimi stayed running ~1 min after "exit clean" while Windows tried to shut down) ----
+    // ---- really ending when told to close (2026-11-30: ME stayed running ~1 min after "exit clean" while Windows tried to shut down) ----
 
     @Test fun theExitGuardEndsAProgramThatIsStillRunningAfterTheGracePeriodAndSaysWhatItWasWaitingOn() {
         var halted = 0

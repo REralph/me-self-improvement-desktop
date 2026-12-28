@@ -6,17 +6,17 @@ import com.example.a2desktop.logic.CountdownKind
 import com.example.a2desktop.logic.DEFAULT_DAY_OFF_TIME
 import com.example.a2desktop.logic.DayOffCountdown
 import com.example.a2desktop.logic.TODAY_IS_OFF_NOTE
-import com.example.a2desktop.logic.UNTIL_SUNDAY_NOTE
+import com.example.a2desktop.logic.UNTIL_SUNDAY_SOURCE
 import com.example.a2desktop.logic.WorkSchedule
 import com.example.a2desktop.logic.buildWorkSchedule
 import com.example.a2desktop.logic.clockTimeText
 import com.example.a2desktop.logic.automaticDayOff
-import com.example.a2desktop.logic.countdownText
 import com.example.a2desktop.logic.dayOffChipText
 import com.example.a2desktop.logic.dayOffCountdown
 import com.example.a2desktop.logic.dayOffDetail
 import com.example.a2desktop.logic.dayOffHeadline
 import com.example.a2desktop.logic.dayOffNote
+import com.example.a2desktop.logic.dayOffSource
 import java.nio.file.Files
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -131,7 +131,8 @@ class DayOffCountdownTest {
         val c = sunday(WorkSchedule.EMPTY, at(11, 14)) // Wednesday 14:00
         assertEquals(at(15, 8, 30), c.target)
         assertEquals(90 * 60 + 30L, c.minutesLeft, "Wed 14:00 to Sun 08:30 is 90 h 30 min")
-        assertEquals(UNTIL_SUNDAY_NOTE, dayOffNote(c))
+        assertNull(dayOffNote(c), "the Sunday fallback is said by the card's first line (dayOffSource), in the phone's words, not by a second note under the countdown")
+        assertEquals(UNTIL_SUNDAY_SOURCE, dayOffSource(c))
     }
 
     @Test fun aRotaWithNoDayOffAheadCountsToSundayToo() {
@@ -208,16 +209,29 @@ class DayOffCountdownTest {
 
     // ---- the words ----
 
-    @Test fun hoursAndMinutesAreSaidTheWayThePanelShowsThem() {
-        assertEquals("Now", countdownText(0))
-        assertEquals("Now", countdownText(-5))
-        assertEquals("1 minute", countdownText(1))
-        assertEquals("20 minutes", countdownText(20))
-        assertEquals("1 hour", countdownText(60))
-        assertEquals("1 hour 1 minute", countdownText(61))
-        assertEquals("4 hours 20 minutes", countdownText(260))
-        assertEquals("42 hours 30 minutes", countdownText(42 * 60 + 30))
-        assertEquals("3 hours", countdownText(180))
+    @Test fun theHeadlineSaysMonthsDaysHoursAndMinutesWithoutZeroUnitsForEveryLengthOfTime() {
+        fun headline(minutesLeft: Long) = dayOffHeadline(DayOffCountdown.Counting(at(30, 12), minutesLeft, todayIsOff = false))
+        assertEquals("Now", headline(0))
+        assertEquals("Now", headline(-5))
+        assertEquals("1 minute", headline(1))
+        assertEquals("20 minutes", headline(20))
+        assertEquals("1 hour", headline(60))
+        assertEquals("1 hour 1 minute", headline(61))
+        assertEquals("4 hours 20 minutes", headline(260))
+        assertEquals("1 day 18 hours 30 minutes", headline(42 * 60 + 30), "past a day it is days, no longer 42 hours")
+        assertEquals("3 hours", headline(180))
+        assertEquals("2 days", headline(2 * 24 * 60))
+        assertEquals("19 days 3 hours 5 minutes", headline(19 * 24 * 60 + 3 * 60 + 5), "Nov 30 12:00 less 19 d 3 h 5 min is Nov 11: still under a month")
+    }
+
+    @Test fun aDateAMonthOrMoreAwayIsSaidInMonthsFirstThenDays() {
+        // The user's own example: Sun 6 Dec 2026 00:11 to Mon 1 Feb 2027 07:00 is 1 month 26 days 6 hours 49 minutes (6 Jan 00:11 is the month), where it used to be "1374 hours 49 minutes".
+        val now = ZonedDateTime.of(2026, 12, 6, 0, 11, 0, 0, london)
+        val c = assertIs<DayOffCountdown.Counting>(dayOffCountdown(WorkSchedule.EMPTY, now, LocalTime.of(7, 0), picked = LocalDate.of(2027, 2, 1)))
+        assertEquals(1374 * 60L + 49, c.minutesLeft)
+        assertEquals("1 month 26 days 6 hours 49 minutes", dayOffHeadline(c))
+        assertEquals("1mo 26d 6h", dayOffChipText(c))
+        assertEquals("until Monday 1 February at 07:00", dayOffDetail(c))
     }
 
     @Test fun theAutomaticDayIsTheFirstDayOffWhateverIsPickedAndSundayWhenThereIsNone() {
@@ -233,7 +247,7 @@ class DayOffCountdownTest {
 
     @Test fun theHeadlineAndDetailSayWhatTheyCountToOrThatItHasPassed() {
         val c = counting(at(11, 14, 0))
-        assertEquals("42 hours 30 minutes", dayOffHeadline(c))
+        assertEquals("1 day 18 hours 30 minutes", dayOffHeadline(c))
         assertEquals("until Friday 13 November at 08:30", dayOffDetail(c))
         assertNull(dayOffNote(c), "the usual case needs no note")
         val passed = DayOffCountdown.PickedPassed(at(10, 8, 30))
@@ -242,10 +256,45 @@ class DayOffCountdownTest {
         assertEquals(TODAY_IS_OFF_NOTE, dayOffNote(counting(at(13, 9, 0))), "already off: says so")
     }
 
+    @Test fun theCardsFirstLineSaysWhereTheDateComesFromInTheWordsOfThePhonesCard() {
+        // The phone's card opens with "👾  <this>" (its `dayOffCountdownUi`): the same three sentences, so the two cards read alike.
+        assertEquals("Your next days off, from your work times", dayOffSource(counting(at(11, 14, 0))))
+        assertEquals("No days off found in your work times, so counting to Sunday", dayOffSource(sunday(WorkSchedule.EMPTY, at(11, 14))))
+        assertEquals("The date you picked", dayOffSource(assertIs<DayOffCountdown.Counting>(dayOffCountdown(rota, at(11, 14), LocalTime.of(8, 30), picked = nov(14)))))
+        assertEquals("The date you picked", dayOffSource(DayOffCountdown.PickedPassed(at(10, 8, 30))), "a picked moment that has gone by is still the date you picked")
+        // Today being a day off too changes the note under the countdown, not where the date comes from.
+        assertEquals("Your next days off, from your work times", dayOffSource(counting(at(13, 9, 0))))
+    }
+
     @Test fun aTimeIsShownWithTwoDigitsEach() {
         assertEquals("08:30", clockTimeText(LocalTime.of(8, 30)))
         assertEquals("00:05", clockTimeText(LocalTime.of(0, 5)))
         assertEquals("19:45", clockTimeText(LocalTime.of(19, 45)))
+    }
+
+    // ---- a picked moment that has gone by (2026-12-02) ----
+
+    @Test fun aPickedMomentThatHasGoneByIsLetGoAndTheCountdownGoesBackToTheNextDaysOffWhileOneAheadIsKept() {
+        val file = Files.createTempDirectory("a2-dayoff-expire").resolve("day-off-timer.json").toFile()
+        val store = DayOffTimerStore(file)
+        assertFalse(store.expirePassedPick(at(11, 14)), "nothing picked: nothing to let go")
+        store.pick(nov(14), LocalTime.of(8, 30))
+        assertFalse(store.expirePassedPick(at(14, 8, 29, 59)), "one second before the moment it is kept")
+        assertEquals(nov(14), store.pickedDate)
+        assertTrue(store.expirePassedPick(at(14, 8, 30)), "at the moment itself it has passed — the countdown reads it the same way (dayOffCountdown: the moment is no longer ahead)")
+        assertNull(store.pickedDate, "back to counting to the next days off")
+        assertEquals(LocalTime.of(8, 30), store.time, "the time of day stays")
+        assertNull(DayOffTimerStore(file).pickedDate, "and it is kept that way for next time")
+        assertFalse(store.expirePassedPick(at(15, 8, 30)), "once let go there is nothing more to do")
+        // The countdown that results is the Automatic one, with hours and minutes — not the "That time has passed" a stale pick used to leave.
+        assertIs<DayOffCountdown.Counting>(dayOffCountdown(rota, at(16, 9), store.time, store.pickedDate))
+    }
+
+    @Test fun theTimeOfDayDecidesWhenAPickedDayHasGoneBy() {
+        val store = DayOffTimerStore(null)
+        store.pick(nov(14), LocalTime.of(20, 0))
+        assertFalse(store.expirePassedPick(at(14, 19, 59)), "the 14th at 20:00 is still ahead at 19:59 on the 14th")
+        assertTrue(store.expirePassedPick(at(14, 20, 1)))
     }
 
     // ---- the setting ----
@@ -307,11 +356,13 @@ class DayOffCountdownTest {
 
     // ---- the chip on the Habits card (2026-11-29) ----
 
-    @Test fun theChipSaysWholeHoursAndMinutesAndOnlyMinutesUnderAnHour() {
+    @Test fun theChipSaysDaysHoursAndMinutesThenHoursAndMinutesAndOnlyMinutesUnderAnHour() {
         fun chip(now: ZonedDateTime, picked: LocalDate? = null, time: LocalTime = DEFAULT_DAY_OFF_TIME) = dayOffChipText(dayOffCountdown(rota, now, time, picked))
-        assertEquals("42h 30m", chip(at(11, 14)), "Wed 14:00 to Fri 08:30")
-        assertEquals("42h 29m", chip(at(11, 14, 1)), "a minute later")
-        assertEquals("42h 30m", chip(at(11, 14, 0, 30)), "half a minute later is still 42 h 30 m (rounded up)")
+        assertEquals("1d 18h 30m", chip(at(11, 14)), "Wed 14:00 to Fri 08:30 (it said 42h 30m before days came in)")
+        assertEquals("1d 18h 29m", chip(at(11, 14, 1)), "a minute later")
+        assertEquals("1d 18h 30m", chip(at(11, 14, 0, 30)), "half a minute later is still 1 d 18 h 30 m (rounded up)")
+        assertEquals("1d 0h 05m", chip(at(12, 8, 25)), "a day and five minutes: the chip keeps its three places, the minutes their two digits")
+        assertEquals("17h 05m", chip(at(12, 15, 25)), "under a day it is hours and minutes as before")
         assertEquals("1h 00m", chip(at(13, 7, 30)), "a whole hour left keeps its zero minutes")
         assertEquals("42m", chip(at(13, 7, 48)), "under an hour: just the minutes")
         assertEquals("1m", chip(at(13, 8, 29, 1)), "a second short of the moment is a whole minute, never 0m")
@@ -326,6 +377,6 @@ class DayOffCountdownTest {
 
     @Test fun theChipCountsToThePickedDayAtTheTimeSet() {
         assertEquals("7h 30m", dayOffChipText(dayOffCountdown(rota, at(11, 14), LocalTime.of(21, 30), nov(11))), "tonight at 21:30")
-        assertEquals("162h 30m", dayOffChipText(dayOffCountdown(rota, at(11, 14), LocalTime.of(8, 30), nov(18))), "past a week of hours is still hours")
+        assertEquals("6d 18h 30m", dayOffChipText(dayOffCountdown(rota, at(11, 14), LocalTime.of(8, 30), nov(18))), "past a week it is days (it said 162h 30m before)")
     }
 }

@@ -3,17 +3,20 @@ package com.example.a2desktop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.example.a2desktop.theme.A2Theme
 import com.example.a2desktop.ui.AERIAL_BEAT_MILLIS
 import com.example.a2desktop.ui.AERIAL_DIM
 import com.example.a2desktop.ui.JellyNeon
 import com.example.a2desktop.ui.PHONE_ICON_DP
 import com.example.a2desktop.ui.PhoneLight
+import com.example.a2desktop.ui.PhoneNavButton
 import com.example.a2desktop.ui.PhoneStatusIcon
 import com.example.a2desktop.ui.UNREACHABLE_AMBER
 import com.example.a2desktop.ui.aerialBrightness
@@ -158,6 +161,73 @@ class PhoneStatusIconTest {
             assertEquals(start.rgb(23f, 12.5f), half.rgb(23f, 12.5f), "the neon round the screen stays steady")
         } finally {
             if (before == null) System.clearProperty("a2desktop.pulse") else System.setProperty("a2desktop.pulse", before)
+        }
+    }
+}
+
+/**
+ * The Phone button as the top bar has it (2026-12-01: "a blue circle around the phone and the green glow around it — leave only the green glow behind the phone, remove anything else"): the other buttons get a
+ * rounded blue patch while their page is showing; this one does not. Drawn for real at 4 pixels to a dp, on the bar's dark colour, the button in each state: with the Phone page showing it is the very same picture.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+class PhoneNavButtonTest {
+    private val bar = Color(0xFF14151A)
+    private val wide = 120
+    private val tall = 54
+
+    private fun draw(light: PhoneLight, selected: Boolean, name: String? = null): Bitmap {
+        val scene = ImageComposeScene(width = 4 * wide, height = 4 * tall, density = Density(4f)) {
+            A2Theme {
+                Box(Modifier.size(wide.dp, tall.dp).background(bar), contentAlignment = Alignment.Center) { PhoneNavButton(light, selected) {} }
+            }
+        }
+        try {
+            val image = scene.render(0)
+            if (name != null) File("build/test-shots").also { it.mkdirs() }.resolve("$name.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            return Bitmap.makeFromImage(image).also { image.close() }
+        } finally {
+            scene.close()
+        }
+    }
+
+    private fun Bitmap.sameAs(other: Bitmap): Boolean {
+        if (width != other.width || height != other.height) return false
+        for (y in 0 until height) for (x in 0 until width) if (getColor(x, y) != other.getColor(x, y)) return false
+        return true
+    }
+
+    @Test fun whileThePhonePageIsShowingTheButtonIsExactlyAsWhenItIsNotThereIsNoCircleBehindIt() {
+        for (light in PhoneLight.entries) {
+            val away = draw(light, selected = false, name = "phone_button_${light.name.lowercase()}")
+            val showing = draw(light, selected = true, name = "phone_button_${light.name.lowercase()}_page_showing")
+            assertTrue(away.sameAs(showing), "$light: the picture with the Phone page showing is not the one without it — something is drawn for the selected state")
+        }
+    }
+
+    @Test fun nothingButThePhonesOwnGlowSurroundsItNotEvenAFaintPatchWhereTheOldBlueCircleWas() {
+        // The button is 44 x 42 dp in the middle of the picture (the old patch was a rounded rectangle exactly that big). Its left and right edges, at mid-height, are beyond what the glow reaches (it stops 20 dp from the middle):
+        // they are the bar's own colour in every state, selected or not.
+        for (light in PhoneLight.entries) for (selected in listOf(false, true)) {
+            val picture = draw(light, selected)
+            val y = 4 * tall / 2
+            for (dp in listOf(wide / 2 - 21, wide / 2 + 20)) {
+                val c = picture.getColor(4 * dp, y)
+                val r = (c shr 16) and 0xFF
+                val g = (c shr 8) and 0xFF
+                val b = c and 0xFF
+                assertTrue(kotlin.math.abs(r - 0x14) <= 4 && kotlin.math.abs(g - 0x15) <= 4 && kotlin.math.abs(b - 0x1A) <= 4, "$light selected=$selected: at the button's edge ($dp dp across) it is ($r, $g, $b), not the bar's colour")
+            }
+        }
+    }
+
+    @Test fun theGreenGlowIsStillBehindThePhoneWhileItAnswers() {
+        for (selected in listOf(false, true)) {
+            val picture = draw(PhoneLight.CONNECTED, selected)
+            // Just beside the body of the phone, on its left: the jelly phone's own green glow.
+            val c = picture.getColor(4 * (wide / 2 - 11), 4 * tall / 2)
+            val r = (c shr 16) and 0xFF
+            val g = (c shr 8) and 0xFF
+            assertTrue(g - r > 25 && g > 60, "selected=$selected: the green glow is behind the phone: ($r, $g, ${c and 0xFF})")
         }
     }
 }

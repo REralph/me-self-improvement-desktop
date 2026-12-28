@@ -22,17 +22,26 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.example.a2desktop.logic.ANGRY_DAMAGE
+import com.example.a2desktop.logic.STEADY_CLIP
+import com.example.a2desktop.logic.steadyShot
 import com.example.a2desktop.logic.PoseClip
 import com.example.a2desktop.logic.PoseFrame
 import com.example.a2desktop.logic.PoseLook
 import com.example.a2desktop.logic.PoseManifest
 import com.example.a2desktop.logic.PoseShot
+import com.example.a2desktop.logic.POSE_FADE_MS
 import com.example.a2desktop.logic.VitalityBand
+import com.example.a2desktop.logic.actShot
+import com.example.a2desktop.logic.ACT_FADE_MS
+import com.example.a2desktop.logic.PoseMotion
+import com.example.a2desktop.logic.motionAt
+import com.example.a2desktop.logic.look
 import com.example.a2desktop.logic.clip
 import com.example.a2desktop.logic.cloudLevel
 import com.example.a2desktop.logic.hexRgb
@@ -79,8 +88,8 @@ class PoseLibrary(val manifest: PoseManifest, private val source: PoseSource) {
     }
 
     companion object {
-        /** How many decoded sheets are kept (each is a few MB). */
-        const val MAX_SHEETS = 6
+        /** How many decoded sheets are kept (each is a few MB): more than the pose he holds, the one fading out and the small portraits need. */
+        const val MAX_SHEETS = 8
 
         /** The library in [source], or null when it has no readable manifest. */
         fun load(source: PoseSource): PoseLibrary? = parsePoseManifest(source.manifest() ?: return null)?.let { PoseLibrary(it, source) }
@@ -90,9 +99,12 @@ class PoseLibrary(val manifest: PoseManifest, private val source: PoseSource) {
 /** The saved poses for the companion; null (the default) means there are none, and the companion keeps its old picture. */
 val LocalPoseLibrary = staticCompositionLocalOf<PoseLibrary?> { null }
 
-/** The picture is drawn this fraction of the square it has, a little lower than the middle (the bust fades out at the bottom, so the head sits high in its sheet). */
+/** The picture is drawn this fraction of the square it has, very slightly lower than the middle. (The sheets start above the top of his hair, so the head is whole.) */
 private const val CELL_SCALE = 0.96f
-private const val CELL_DROP = 0.05f
+private const val CELL_DROP = 0.005f
+
+/** The point he breathes, leans and nods about: this far down his picture, where it fades out. */
+private const val FOOT = 0.9f
 
 /**
  * The companion himself: [band] (null = asleep), [charged] (a gym day) and [damage] (bad habits this week) choose what he plays (see [poseSituation]); [cheer] and [slump], each asked while it is drawn and going from 1 down to 0
@@ -112,9 +124,16 @@ fun PoseAvatar(
     // Where the score sits inside his mood, 0 (the bottom of it) to 1 (the top); 0.5, the middle, leaves each look exactly as it was made. The picture then follows the score smoothly, not in six steps: lower, a little greyer and
     // darker; higher, a touch brighter (2026-12-01, "make the portrait show the health of that day").
     fine: Float = 0.5f,
+    // On the card (2026-12-07): no looks of its own by mood, no jump or oops and no rain cloud — what the day's habits do to him is drawn round him instead — with a faint light round his outline so that he stands
+    // out from the dark. He stands easy (see [steadyShot]) unless there is something to act out.
+    steady: Boolean = false,
+    // With [steady]: the pose for what he feels (see [actShot] and companionLook), a new one coming in slowly over the last, and all the looks that will be asked for, so their sheets are read ahead.
+    act: String? = null,
+    acts: List<String> = emptyList(),
 ) {
     val manifest = library.manifest
-    val situation = poseSituation(band, charged, damage)
+    val situation = if (steady) STEADY_CLIP else poseSituation(band, charged, damage)
+    val acting = remember { ActMemory() }
     var clockMs by remember { mutableLongStateOf(0L) }
     if (animate) {
         LaunchedEffect(Unit) {
@@ -131,32 +150,75 @@ fun PoseAvatar(
         }
     }
     // The sheets he is about to need are read off the main thread, so the next look is there when it fades in.
-    LaunchedEffect(situation) {
+    LaunchedEffect(situation, acts) {
         withContext(Dispatchers.Default) {
-            (manifest.playlist(situation) + manifest.playlist("CHEER") + manifest.playlist("SLUMP")).forEach { look -> manifest.clip(look.clip)?.let { library.sheet(it) } }
+            if (!steady) {
+                (manifest.playlist(situation) + manifest.playlist("CHEER") + manifest.playlist("SLUMP")).forEach { look -> manifest.clip(look.clip)?.let { library.sheet(it) } }
+            } else if (acts.isEmpty()) {
+                manifest.clip(STEADY_CLIP)?.let { library.sheet(it) }
+            } else {
+                acts.forEach { id -> manifest.look(id)?.let { manifest.clip(it.clip) }?.let { library.sheet(it) } }
+            }
         }
     }
     val filters = remember { HashMap<String, ColorFilter?>() }
     Canvas(modifier.size(size)) {
         val box = this.size.minDimension
         val seconds = clockMs / 1000f
-        val slumping = slump()
-        val cheering = cheer()
+        val slumping = if (steady) 0f else slump()
+        val cheering = if (steady) 0f else cheer()
         val shot: PoseShot? = when {
+            steady && act != null -> {
+                acting.take(act, clockMs)
+                val since = clockMs - acting.since
+                manifest.actShot(act, band, if (animate) since else null, acting.before, acting.beforeFor, if (animate) since.toFloat() / ACT_FADE_MS else 1f)
+                    ?: manifest.steadyShot(band, if (animate) clockMs else 0L)
+            }
+            steady -> manifest.steadyShot(band, if (animate) clockMs else 0L)
             slumping > 0f -> manifest.progressShot("SLUMP", 1f - slumping)
             cheering > 0f -> manifest.progressShot("CHEER", 1f - cheering)
             animate -> manifest.shotAt(situation, clockMs)
             else -> manifest.stillShot(situation)
         }
         if (shot != null) {
-            shot.before?.let { drawPoseFrame(library, it, box, seconds, 1f - shot.blend, filters, fine) }
-            drawPoseFrame(library, shot.now, box, seconds, if (shot.before != null) shot.blend else 1f, filters, fine)
+            // The old pose stays solid under the new one until half way in, and only then fades: fading both at once would leave him see-through in the middle. The light round the new one's outline waits for the second
+            // half too, or it would show through him and wash him out.
+            val edge = if (steady) 1f else 0f
+            shot.before?.let { drawPoseFrame(library, it, box, seconds, min(1f, 2f * (1f - shot.blend)), filters, fine, rim = edge) }
+            drawPoseFrame(library, shot.now, box, seconds, if (shot.before != null) shot.blend else 1f, filters, fine, rim = if (shot.before != null) edge * max(0f, 2f * shot.blend - 1f) else edge)
             if (shot.before == null || shot.blend > 0.5f) shot.now.look.overlays.forEach { drawOverlay(it, box, seconds) }
         }
-        val level = cloudLevel(damage)
+        val level = if (steady) 0 else cloudLevel(damage)
         if (level > 0) drawCloud(box, level, seconds)
     }
 }
+
+/** What he is acting out and since when, and what he was before it and for how long, so that the new one can fade in over the old. */
+private class ActMemory {
+    private var now: String? = null
+    var since = 0L
+        private set
+    var before: String? = null
+        private set
+    var beforeFor = 0L
+        private set
+
+    /** [act] is the one asked for at [clock]; nothing changes while it is the same one. */
+    fun take(act: String, clock: Long) {
+        if (act == now) return
+        before = now
+        beforeFor = if (now == null) 0L else clock - since
+        now = act
+        since = clock
+    }
+}
+
+/** The faint light round his outline: how strong it is, and how far out it goes as a fraction of the picture's square. */
+private const val RIM_ALPHA = 0.17f
+private const val RIM_REACH = 0.014f
+
+/** The faint light stops this far down the picture, where the bust starts to fade out (row 430 of the cut's 62..598, see tools/poses/cutlib.py): below, it would show through him as a pale patch. */
+private const val RIM_ENDS = 0.69f
 
 /** One look as a still picture (its clip's still frame, dressed, with its extras at the moment 0): for galleries and tests. Draws nothing for a look that is not saved. */
 @Composable
@@ -197,7 +259,7 @@ private fun PoseLook.colourFilter(fine: Float = 0.5f): ColorFilter? {
     return ColorFilter.colorMatrix(ColorMatrix(m))
 }
 
-private fun DrawScope.drawPoseFrame(library: PoseLibrary, frame: PoseFrame, box: Float, seconds: Float, fade: Float, filters: HashMap<String, ColorFilter?>, fine: Float) {
+private fun DrawScope.drawPoseFrame(library: PoseLibrary, frame: PoseFrame, box: Float, seconds: Float, fade: Float, filters: HashMap<String, ColorFilter?>, fine: Float, rim: Float = 0f) {
     val sheet = library.sheet(frame.clip) ?: return
     val look = frame.look
     val size = library.manifest.frame
@@ -211,6 +273,24 @@ private fun DrawScope.drawPoseFrame(library: PoseLibrary, frame: PoseFrame, box:
     val tilt = look.tilt + look.sway * sin(seconds * 2f * PI.toFloat() / 3f)
     val filter = filters.getOrPut(look.id + "@" + (fine.coerceIn(0f, 1f) * 4f).roundToInt()) { look.colourFilter((fine.coerceIn(0f, 1f) * 4f).roundToInt() / 4f) }
     val draw: DrawScope.() -> Unit = {
+        if (rim > 0f) {
+            // His shape in white, a touch to each side, behind him: a soft edge of light.
+            val r = box * RIM_REACH
+            clipRect(left = -box, top = -box, right = box * 2f, bottom = top + cell * RIM_ENDS) {
+                for ((dx, dy) in listOf(-r to 0f, r to 0f, 0f to -r, 0f to r)) {
+                    drawImage(
+                        image = sheet,
+                        srcOffset = IntOffset(col * size, row * size),
+                        srcSize = IntSize(size, size),
+                        dstOffset = IntOffset((left + dx).roundToInt(), (top + dy).roundToInt()),
+                        dstSize = IntSize(cell.roundToInt(), cell.roundToInt()),
+                        alpha = (RIM_ALPHA * look.alpha * fade * rim).coerceIn(0f, 1f),
+                        colorFilter = ColorFilter.tint(Color.White),
+                        filterQuality = FilterQuality.Medium,
+                    )
+                }
+            }
+        }
         drawImage(
             image = sheet,
             srcOffset = IntOffset(col * size, row * size),
@@ -222,13 +302,25 @@ private fun DrawScope.drawPoseFrame(library: PoseLibrary, frame: PoseFrame, box:
             filterQuality = FilterQuality.Medium,
         )
     }
+    // How he moves in this pose (slowly: see motionAt), about the foot of the picture. A still picture is at time 0, where nothing moves.
+    val move = motionAt(look.motion, (seconds * 1000f).toLong())
+    val moved: DrawScope.() -> Unit = if (move == PoseMotion()) draw else {
+        {
+            val foot = Offset(box / 2f, top + cell * FOOT)
+            withTransform({
+                translate(top = move.dy * box)
+                rotate(degrees = move.angle, pivot = foot)
+                scale(move.sx, move.sy, pivot = foot)
+            }, draw)
+        }
+    }
     if (tilt == 0f && bob == 0f && tremble == 0f) {
-        draw()
+        moved()
     } else {
         withTransform({
             translate(left = tremble, top = bob)
             rotate(degrees = tilt, pivot = Offset(box / 2f, box * 0.62f))
-        }, draw)
+        }, moved)
     }
 }
 

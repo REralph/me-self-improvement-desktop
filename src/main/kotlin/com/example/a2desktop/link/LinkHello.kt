@@ -1,7 +1,7 @@
 package com.example.a2desktop.link
 
 // The phone's "I'm here" message to the PC (2026-11-27), so the two find each other FAST instead of the PC knocking on a phone that may be asleep. The PC listens on UDP port LINK_HELLO_PORT; whenever
-// the phone wakes up, joins the Wi-Fi, opens Mimi, or runs its regular check-in, it sends one short signed datagram there. The PC answers by asking the phone for its data at once, at the address the
+// the phone wakes up, joins the Wi-Fi, opens ME, or runs its regular check-in, it sends one short signed datagram there. The PC answers by asking the phone for its data at once, at the address the
 // message came from — which is also how the PC learns the phone's new address after the router gave it a different one. Pure JVM (no Android APIs) and an identical copy of the desktop's LinkHello
 // (only the package line differs; the interop test fails if they drift).
 //

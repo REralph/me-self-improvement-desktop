@@ -41,7 +41,7 @@ import com.example.a2desktop.link.LinkStorage
 import com.example.a2desktop.link.Unreachable
 
 /**
- * Phone link — connect this PC to the Mimi app on the phone. The phone is the source of truth and keeps its data; this app shows a copy
+ * Phone link — connect this PC to the ME app on the phone. The phone is the source of truth and keeps its data; this app shows a copy
  * and sends its changes (they wait here, and are shown, while the phone is out of reach). Pairing is one step: the page shows a QR code
  * and the phone scans it; the app then finds the phone by itself, and again whenever its address changes. Typing the address and key
  * is still possible, folded away.
@@ -56,6 +56,25 @@ fun PhonePage(store: DesktopStore, link: LinkController) {
         }
     }
 }
+
+/**
+ * The big word at the top of the Connection card. The phone counts as connected when this PC can open a connection to it, and also while it is pushing its data here ([pushLive]; 2026-12-07) — which is how it
+ * stays connected when a VPN on this PC blocks the connections this PC opens.
+ */
+internal fun connectionHeading(syncing: Boolean, reachable: Boolean, pushLive: Boolean, paired: Boolean): String = when {
+    syncing -> "Syncing…"
+    reachable || pushLive -> "Connected"
+    paired -> "Phone not reachable"
+    else -> "Not connected"
+}
+
+/** What the card says while the phone is pushing its data here because this PC can't open a connection to it ([lastAt] = when the last push came, already worded; null if unknown). */
+internal fun pushOnlyNote(vpnHint: Boolean, lastAt: String?): String =
+    (if (vpnHint) "A VPN is running on this PC and it stops this PC opening connections to your phone, so the phone sends its data here instead"
+    else "This PC can't open a connection to your phone just now, so the phone sends its data here instead") +
+        (lastAt?.let { " — last at $it" } ?: "") +
+        ". Changes you make here reach the phone the next time it checks in, within a few minutes." +
+        (if (vpnHint) " To make it instant, turn on the VPN's “Allow LAN connections” (Proton VPN: Settings → Connection → Advanced settings), or pause the VPN." else "")
 
 @Composable
 private fun ConnectionCard(store: DesktopStore, link: LinkController, modifier: Modifier) {
@@ -77,30 +96,34 @@ private fun ConnectionCard(store: DesktopStore, link: LinkController, modifier: 
 
     ScrollColumn(modifier = modifier) {
         com.example.a2desktop.theme.GlassCard(modifier = Modifier.fillMaxWidth().devRef("6.2", "Connection card"), contentPadding = 24.dp) {
+            // The phone can also be "connected" the other way round (2026-12-07): this PC cannot open a connection to it (a VPN on this PC blocks them) but the phone is pushing its data here.
+            val pushOnly = link.pushLive && !link.reachable
             val dot = when {
                 link.syncing -> Color(0xFFF2C94C)
-                link.reachable -> Color(0xFF6FCF97)
+                link.reachable || link.pushLive -> Color(0xFF6FCF97)
                 paired != null -> Color(0xFFF2C94C)
                 else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Dot(dot, size = 14.dp)
                 Text(
-                    "  " + when {
-                        link.syncing -> "Syncing…"
-                        link.reachable -> "Connected"
-                        paired != null -> "Phone not reachable"
-                        else -> "Not connected"
-                    },
+                    "  " + connectionHeading(link.syncing, link.reachable, link.pushLive, paired != null),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
-            val problem = formProblem ?: link.error
+            // While the phone is pushing, "couldn't reach the phone" is not news: the paragraph below says how things stand instead.
+            val problem = formProblem ?: link.error.takeUnless { pushOnly && link.whyUnreachable != null }
             if (problem != null) {
                 Text(problem, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
             }
-            if (link.vpnHint) {
+            if (pushOnly) {
+                Text(
+                    pushOnlyNote(link.vpnHint, link.lastPushedMillis?.let { clockText(it, store.today) }),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 6.dp).devRef("6.2.4", "The phone is sending its data here"),
+                )
+            } else if (link.vpnHint) {
                 Text(
                     "A VPN is running on this PC — it may be blocking your home network, and then nothing on it (not even the router) can be reached. " +
                         "Turn on its “Allow LAN connections” (Proton VPN: Settings → Connection → Advanced settings), or pause the VPN; this PC looks again the moment it is switched off.",
@@ -182,12 +205,12 @@ private fun ConnectionCard(store: DesktopStore, link: LinkController, modifier: 
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
-                if (!link.reachable && !link.syncing) {
+                if (!link.reachable && !link.syncing && !pushOnly) {
                     val why = link.whyUnreachable
                     // A block on this PC with a VPN running is already explained, with the fix, by the VPN paragraph above: no second one.
                     val advice = if (why == Unreachable.BLOCKED && link.vpnHint) null
                     else why?.hint?.takeIf { it.isNotBlank() }
-                        ?: "It keeps trying by itself. If the phone has been quiet for a while, open Mimi on it (on the same Wi-Fi as this PC) and it connects."
+                        ?: "It keeps trying by itself. If the phone has been quiet for a while, open ME on it (on the same Wi-Fi as this PC) and it connects."
                     if (advice != null) {
                         Text(advice, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
                     }

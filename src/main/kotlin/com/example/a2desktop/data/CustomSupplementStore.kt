@@ -280,7 +280,7 @@ class CustomSupplementStore(private val file: File? = null, private val clock: (
     /**
      * Puts in each of the app's starting entries ([STARTERS]: Wellman, the ashwagandha and the clove water) the first time it sees it —
      * on the very first run, or when an update brings a new one — and never again, so removing one makes it stay gone. One the user has already
-     * added themselves (the same product) is not added twice. Each is taken from [today], at the time Mimi works out for it (or its own fixed time of day).
+     * added themselves (the same product) is not added twice. Each is taken from [today], at the time ME works out for it (or its own fixed time of day).
      * The same goes for the creatine's "taken with" line ([MORNING_SHOT]): written once, so clearing it stays cleared. A file that still has the FIRST version of that
      * line ([FIRST_SHOT], which had the cayenne and the garlic inside it) gets it swapped for the new one — unless the user changed it, which is left alone.
      */

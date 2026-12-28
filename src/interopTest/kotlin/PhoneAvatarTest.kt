@@ -96,7 +96,7 @@ class PhoneAvatarTest {
         }
     }
 
-    /** The companion in his round frame: calm, hurt by bad habits (the red edge) and charged by the gym (the gold bolt), side by side. */
+    /** The companion in his light: calm, hurt by bad habits (the red low down) and charged by the gym (the gold bolt), side by side. */
     @Test fun theCompanionInHisFrameCalmHurtAndCharged() {
         val states = listOf(
             Triple(VitalityBand.STRONG, 0, false),
@@ -109,7 +109,7 @@ class PhoneAvatarTest {
                 Box(Modifier.fillMaxSize().background(Color(0xFF18191C))) {
                     Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp), modifier = Modifier.padding(4.dp)) {
                         states.forEach { (band, damage, charged) ->
-                            com.example.a2.ui.vitality.CompanionEmoji(band = band, progress = 0.6f, showRing = true, damage = damage, charged = charged, animate = false)
+                            com.example.a2.ui.vitality.CompanionEmoji(band = band, damage = damage, charged = charged, animate = false)
                         }
                     }
                 }

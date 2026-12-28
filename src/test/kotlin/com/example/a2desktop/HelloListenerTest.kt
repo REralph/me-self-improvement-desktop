@@ -167,7 +167,7 @@ class HelloListenerTest {
     }
 
     @Test fun everyReasonThePhonePageGivesSaysWhatToDo() {
-        assertTrue("asleep" in Unreachable.SILENT.hint && "Opening Mimi on the phone" in Unreachable.SILENT.hint)
+        assertTrue("asleep" in Unreachable.SILENT.hint && "Opening ME on the phone" in Unreachable.SILENT.hint)
         assertTrue("Keep it on" in Unreachable.REFUSED.hint && "Desktop link" in Unreachable.REFUSED.hint)
         assertTrue("same network" in Unreachable.NO_ROUTE.hint)
         assertTrue("VPN" in Unreachable.BLOCKED.hint && "firewall" in Unreachable.BLOCKED.hint)

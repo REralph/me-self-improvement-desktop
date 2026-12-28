@@ -14,7 +14,7 @@ import kotlinx.serialization.json.Json
 
 /**
  * Windows' per-user "start when I sign in" list (the registry's `Run` key — the same list Task Manager's Startup tab shows, which is also where the user can switch it off). Only this user's
- * list is touched, never the whole PC's, and never anything but the one value Mimi owns.
+ * list is touched, never the whole PC's, and never anything but the one value ME owns.
  */
 interface RunAtSignIn {
     /** The command stored under [name], or null when there is none. */
@@ -32,7 +32,7 @@ class RegistryRunAtSignIn(private val key: String = RUN_KEY) : RunAtSignIn {
     override fun get(name: String): String? {
         val (code, out) = reg("query", key, "/v", name) ?: return null
         if (code != 0) return null
-        // "    Mimi    REG_SZ    "C:\...\Mimi.exe"" — the value is everything after the type.
+        // "    ME    REG_SZ    "C:\...\ME.exe"" — the value is everything after the type.
         val line = out.lineSequence().firstOrNull { it.trimStart().startsWith(name, ignoreCase = true) && "REG_SZ" in it } ?: return null
         return line.substringAfter("REG_SZ").trim().ifEmpty { null }
     }
@@ -69,15 +69,15 @@ class InMemoryRunAtSignIn : RunAtSignIn {
     override fun remove(name: String): Boolean { entries.remove(name); return true }
 }
 
-/** What is saved: whether Mimi should start when Windows does. */
+/** What is saved: whether ME should start when Windows does. */
 @Serializable
 internal data class StartupFile(val enabled: Boolean = true)
 
 /**
- * "Start with Windows": whether Mimi opens by itself when the user signs in to Windows. It is **on** until the user switches it off (the switch in the top bar), and the choice is kept in
- * `startup.json` beside the pairing. Switching it on puts `"<path to Mimi.exe>"` in Windows' per-user start list under the name Mimi; switching it off takes it out. At every start the list is
+ * "Start with Windows": whether ME opens by itself when the user signs in to Windows. It is **on** until the user switches it off (the switch in the top bar), and the choice is kept in
+ * `startup.json` beside the pairing. Switching it on puts `"<path to ME.exe>"` in Windows' per-user start list under the name ME; switching it off takes it out. At every start the list is
  * made to match the choice again ([apply]), so the entry follows the program if it is ever installed somewhere else and comes back if something removed it. It only works for the installed
- * program ([exePath] is its Mimi.exe, null when the app is run any other way — then the switch is shown but cannot do anything).
+ * program ([exePath] is its ME.exe, null when the app is run any other way — then the switch is shown but cannot do anything).
  *
  * [file] null keeps the choice in memory only (previews, tests, the demo).
  */
@@ -94,20 +94,20 @@ class StartupLaunch(
     var enabled: Boolean by mutableStateOf(saved?.enabled ?: true)
         private set
 
-    /** Whether this copy of the app can register itself: it is the installed Mimi.exe. */
+    /** Whether this copy of the app can register itself: it is the installed ME.exe. */
     val available: Boolean get() = exePath() != null
 
     /** The command Windows runs at sign-in: the program's path in quotes, or null when this is not the installed program. */
     fun command(): String? = exePath()?.let { "\"$it\"" }
 
-    /** What Windows' list holds for Mimi right now. */
+    /** What Windows' list holds for ME right now. */
     fun registered(): String? = list.get(name)
 
     /** Whether Windows' list holds the right command for this copy of the program. */
     fun isRegistered(): Boolean = command()?.let { it.equals(registered(), ignoreCase = true) } ?: false
 
     /**
-     * Makes Windows' list match the choice: with it on, Mimi's entry is there and points at this program; with it off, it is gone. Safe to call at every start. Does nothing when this is not the
+     * Makes Windows' list match the choice: with it on, ME's entry is there and points at this program; with it off, it is gone. Safe to call at every start. Does nothing when this is not the
      * installed program (a copy run from the build must not register itself), and keeps the choice on disk the first time so it is written down.
      */
     @Synchronized
@@ -115,7 +115,7 @@ class StartupLaunch(
         if (file != null && !file.exists()) save()
         val command = command() ?: return
         if (enabled) {
-            if (!command.equals(list.get(name), ignoreCase = true) && !list.set(name, command)) CrashLog.record("Couldn't add Mimi to Windows' start-up list", IllegalStateException("registry write refused"))
+            if (!command.equals(list.get(name), ignoreCase = true) && !list.set(name, command)) CrashLog.record("Couldn't add ME to Windows' start-up list", IllegalStateException("registry write refused"))
         } else if (list.get(name) != null) {
             list.remove(name)
         }
@@ -145,10 +145,10 @@ class StartupLaunch(
     }
 
     companion object {
-        /** The name Mimi's entry has in Windows' start list. */
-        const val NAME = "Mimi"
+        /** The name ME's entry has in Windows' start list. */
+        const val NAME = "ME"
 
-        /** The real thing: the choice in `%APPDATA%\a2-desktop\startup.json`, Windows' own list, and the path of the Mimi.exe that is running. */
+        /** The real thing: the choice in `%APPDATA%\a2-desktop\startup.json`, Windows' own list, and the path of the ME.exe that is running. */
         fun default(): StartupLaunch =
             StartupLaunch(File(File(System.getenv("APPDATA") ?: System.getProperty("user.home"), "a2-desktop"), "startup.json"), RegistryRunAtSignIn(), ::runningExe)
 
@@ -156,14 +156,14 @@ class StartupLaunch(
         fun inMemory(exe: String? = null): StartupLaunch = StartupLaunch(null, InMemoryRunAtSignIn(), { exe })
 
         /**
-         * The path of the installed Mimi.exe this process was started from, or null when it was started some other way (from Gradle, an IDE or a plain `java`): jpackage's launcher says where it
-         * is in `jpackage.app-path`, and failing that the running process itself is named Mimi.exe.
+         * The path of the installed ME.exe this process was started from, or null when it was started some other way (from Gradle, an IDE or a plain `java`): jpackage's launcher says where it
+         * is in `jpackage.app-path`, and failing that the running process itself is named ME.exe.
          */
         fun runningExe(): String? {
             val fromLauncher = System.getProperty("jpackage.app-path")?.takeIf { it.endsWith(".exe", ignoreCase = true) && File(it).isFile }
             if (fromLauncher != null) return fromLauncher
             val command = ProcessHandle.current().info().command().orElse(null) ?: return null
-            return command.takeIf { File(it).name.equals("Mimi.exe", ignoreCase = true) && File(it).isFile }
+            return command.takeIf { File(it).name.equals("ME.exe", ignoreCase = true) && File(it).isFile }
         }
     }
 }

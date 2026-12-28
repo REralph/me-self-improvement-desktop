@@ -102,8 +102,8 @@ enum class Supplement(val label: String, val short: String, val slot: Slot) {
     MAGNESIUM_B6("Solgar Magnesium with Vitamin B6", "Magnesium + B6", Slot.EVENING),
     OMEGA_3("Zipvit Omega 3 Fish Oil 2000 mg", "Omega-3", Slot.EVENING),
     L_THEANINE_LEMON_BALM("Lamberts L-Theanine with Lemon Balm Vegan", "L-Theanine + Lemon Balm", Slot.EVENING),
-    CLOVE("Clove — a whole clove chewed in the evening", "Clove", Slot.EVENING),
-    GARLIC("Garlic — raw garlic, chopped and left to stand, taken in the evening", "Garlic", Slot.EVENING),
+    CLOVE("Clove and black pepper — a whole clove chewed together with black pepper in the evening", "Clove and black pepper", Slot.EVENING),
+    GARLIC("Chopped garlic and honey — raw garlic, chopped and left to stand, then taken with honey in the evening", "Chopped garlic and honey", Slot.EVENING),
     AMINO_ACIDS("Essential Amino Acids 2800 mg with BioPerine", "Amino acids", Slot.TRAINING),
 }
 
@@ -419,8 +419,8 @@ fun dosesOn(date: LocalDate, settings: VitaminSettings, trained: Boolean?, zinc:
         null -> DoseLine(Supplement.AMINO_ACIDS, false, "", emptyMap(), "On the days you train.")
     }
     // Chewed clove and raw garlic: every evening from the day they were begun; nothing counts in the safety check (no limit is known for either), and no amount is set for the garlic.
-    val clove = begunLine(Supplement.CLOVE, date, settings, "1 whole clove", "Chewed slowly in the evening. Up to three cloves a day in all, shared with the clove water in the morning.")
-    val garlic = begunLine(Supplement.GARLIC, date, settings, "As you normally do", "Raw garlic, chopped and left to stand for about ten minutes, in the evening. Take what you normally do.")
+    val clove = begunLine(Supplement.CLOVE, date, settings, "1 whole clove", "Chewed slowly in the evening, together with black pepper. Up to three cloves a day in all, shared with the clove water in the morning.")
+    val garlic = begunLine(Supplement.GARLIC, date, settings, "As you normally do", "Raw garlic, chopped and left to stand for about ten minutes, then mixed with honey, in the evening. Take what you normally do.")
     return listOf(vitaminD, strongD, k2, creatine, organs, zincLine, magnesium, omega3, calm, clove, garlic, amino)
 }
 

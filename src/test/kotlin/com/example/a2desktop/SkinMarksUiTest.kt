@@ -14,7 +14,7 @@ import com.example.a2desktop.link.SnapshotSource
 import com.example.a2desktop.logic.EveningKind
 import com.example.a2desktop.theme.A2Theme
 import com.example.a2desktop.ui.A2App
-import com.example.a2desktop.ui.LEFT_COLUMN_DP
+import com.example.a2desktop.ui.DevMode
 import com.example.a2desktop.ui.Page
 import java.io.File
 import java.nio.file.Files
@@ -44,12 +44,23 @@ class SkinMarksUiTest {
         val link = LinkController(store, LinkStorage(Files.createTempDirectory("a2-sm").toFile()), object : SnapshotSource {
             override fun fetch(address: LinkAddress, pairingKey: String) = LinkResult.Failed("no phone in tests")
         }, CoroutineScope(Job()), Dispatchers.Unconfined)
+        val dev = DevMode()
         val scene = ImageComposeScene(width = width, height = height, density = Density(1f)) {
-            A2Theme { A2App(store, link, Page.CALENDAR, skinCare = skin, vitamins = VitaminStore(null)) }
+            A2Theme { A2App(store, link, Page.CALENDAR, skinCare = skin, vitamins = VitaminStore(null), dev = dev) }
         }
         try {
             var time = 0L
             repeat(6) { time += 50_000_000; scene.render(time) }
+            // Where the weeks really are (the date and the buttons above them decide it); Reference mode is off again before the picture is taken.
+            dev.enabled = true
+            repeat(3) { time += 50_000_000; scene.render(time) }
+            val grid = dev.groups.getValue("1.2.1").bounds
+            gridLeft = grid.left
+            gridTop = grid.top
+            cellWidth = (grid.width - 6 * 6f) / 7f
+            cellHeight = (grid.height - 5 * 6f) / 6f
+            dev.enabled = false
+            repeat(3) { time += 50_000_000; scene.render(time) }
             return Bitmap.makeFromImage(scene.render(time + 50_000_000))
         } finally {
             scene.close()
@@ -62,13 +73,13 @@ class SkinMarksUiTest {
         return SkinCareStore(file)
     }
 
-    // The grid is the middle of three columns: 24 + LEFT_COLUMN_DP (Skin care, Supplements) + 24 in, and 24 + 410 (Habits, Tasks) + 24 from the right edge;
-    // it starts 180 down (under the 64 px top bar and the month's heading) and ends 24 above the bottom.
-    private val gridLeft = 24 + LEFT_COLUMN_DP + 24
-    private val cellWidth = ((width - 24 - LEFT_COLUMN_DP - 24 - 24 - 410 - 24) - 6 * 6) / 7f
-    private val cellHeight = ((height - 24f) - 180f - 5 * 6f) / 6f
+    // Measured from the page by [render]: the month grid's weeks (PC1.2.1).
+    private var gridLeft = 0f
+    private var gridTop = 0f
+    private var cellWidth = 0f
+    private var cellHeight = 0f
     private fun cellLeft(date: LocalDate) = gridLeft + (date.toEpochDay() - gridStart.toEpochDay()).toInt().mod(7) * (cellWidth + 6f)
-    private fun cellTop(date: LocalDate) = 180f + ((date.toEpochDay() - gridStart.toEpochDay()).toInt() / 7) * (cellHeight + 6f)
+    private fun cellTop(date: LocalDate) = gridTop + ((date.toEpochDay() - gridStart.toEpochDay()).toInt() / 7) * (cellHeight + 6f)
 
     private fun brightness(c: Int) = maxOf((c shr 16) and 0xFF, (c shr 8) and 0xFF, c and 0xFF)
 
@@ -87,11 +98,26 @@ class SkinMarksUiTest {
         return changed to gain
     }
 
+    /** As [brighter] for the bottom right corner of the cell only, where the letter sits: it is a thin neon letter since 2026-12-21, so the day's points appearing in the middle of the cell would outweigh it. */
+    private fun cornerBrighter(a: Bitmap, b: Bitmap, date: LocalDate): Pair<Int, Int> {
+        var changed = 0
+        var gain = 0
+        for (x in (cellLeft(date) + cellWidth / 2).toInt() until (cellLeft(date) + cellWidth).toInt()) {
+            for (y in (cellTop(date) + cellHeight - 24f).toInt() until (cellTop(date) + cellHeight).toInt()) {
+                if (a.getColor(x, y) != b.getColor(x, y)) {
+                    changed++
+                    gain += brightness(b.getColor(x, y)) - brightness(a.getColor(x, y))
+                }
+            }
+        }
+        return changed to gain
+    }
+
     private fun gridDiffersOutside(a: Bitmap, b: Bitmap, date: LocalDate): Int {
         var n = 0
         // The middle column, stopping short of its right edge: the cards of the right-hand column glow into the last 30 px or so, and one of them (Vitality) gets a line shorter when tonight is ticked
         // (its "what's needed" list loses "Skin care tonight"), which moves the cards under it and their glow — nothing of the grid itself. The cards with the ticks are to its left.
-        for (x in gridLeft until 870) for (y in 180 until 836) {
+        for (x in gridLeft.toInt() until 870) for (y in gridTop.toInt() until 836) {
             val inside = x >= cellLeft(date) - 1 && x <= cellLeft(date) + cellWidth + 1 && y >= cellTop(date) - 1 && y <= cellTop(date) + cellHeight + 1
             if (!inside && a.getColor(x, y) != b.getColor(x, y)) n++
         }
@@ -124,7 +150,7 @@ class SkinMarksUiTest {
         var daysThatLostTheirLetter = 0
         for (offset in 1..8) { // the 7th to the 14th: past, never confirmed
             val day = LocalDate.of(2026, 10, 6).plusDays(offset.toLong())
-            val (changed, gain) = brighter(before, after, day)
+            val (changed, gain) = cornerBrighter(before, after, day)
             if (changed > 5 && gain < 0) daysThatLostTheirLetter++
         }
         assertTrue(daysThatLostTheirLetter >= 4, "past evenings nobody confirmed have dropped off ($daysThatLostTheirLetter of the 8 days lost a letter; the rest were rest nights)")

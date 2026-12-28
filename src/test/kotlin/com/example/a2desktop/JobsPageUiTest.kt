@@ -129,7 +129,7 @@ class JobsPageUiTest {
     private val emailsDecide = 894f
     private val delete = 1024f
     private val clear = 1094f
-    // Pressing Delete swaps the bar for a question: "Delete these N jobs from Mimi's list for good? Your folders are not touched." — Yes, delete is at x = 892, Cancel at x = 980.
+    // Pressing Delete swaps the bar for a question: "Delete these N jobs from ME's list for good? Your folders are not touched." — Yes, delete is at x = 892, Cancel at x = 980.
     private val yesDelete = 892f
     private val cancel = 980f
 
@@ -272,7 +272,7 @@ class JobsPageUiTest {
         drag(box[0], box[1])
         pressBar(delete)
         pressBar(yesDelete)
-        assertEquals(titles.drop(2), jobs.shownTitles(), "Yes, delete: those two are gone from Mimi's list")
+        assertEquals(titles.drop(2), jobs.shownTitles(), "Yes, delete: those two are gone from ME's list")
         assertEquals(before, folders(), "and no folder on disk was touched")
         assertTrue(!barShowing())
     }
@@ -469,7 +469,7 @@ class JobsPageUiTest {
             r.click(1219f, 379f + dy) // Open Google Cloud
             r.click(1219f, 435f + dy) // Open the Gmail API page
             r.click(1219f, 547f + dy) // Open Credentials
-            r.click(1219f, 603f + dy) // Open Mimi's folder
+            r.click(1219f, 603f + dy) // Open ME's folder
             assertEquals(
                 listOf("https://console.cloud.google.com/projectcreate", "https://console.cloud.google.com/apis/library/gmail.googleapis.com", "https://console.cloud.google.com/apis/credentials", "folder:${appDir.absolutePath}"),
                 opened,
@@ -518,7 +518,7 @@ class JobsPageUiTest {
             assertTrue(!jobs.accounts.single().connected)
             r.click(1256f, 303f + dy) // the mailbox's Connect button
             assertTrue(jobs.accounts.single().connected, "the (fake) sign-in went through")
-            assertEquals("robinson8@gmail.com", jobs.accounts.single().email)
+            assertEquals("user1@gmail.com", jobs.accounts.single().email)
             val after = r.picture()
             assertTrue(green(after.getColor(47, 247 + dy.toInt())) > 40, "the banner turns green")
         } finally {
@@ -532,13 +532,13 @@ class JobsPageUiTest {
 
     @Test fun theConnectButtonInTheJobsHeaderSaysWhetherYouAreConnectedAndToWhom() {
         val acc = { email: String, on: Boolean -> com.example.a2desktop.data.JobAccount(email, on, 0, 0) }
-        assertEquals("Connect Gmail", com.example.a2desktop.ui.connectButtonText(listOf(acc("robinson8@gmail.com", false))))
+        assertEquals("Connect Gmail", com.example.a2desktop.ui.connectButtonText(listOf(acc("user1@gmail.com", false))))
         assertEquals("Connect Gmail", com.example.a2desktop.ui.connectButtonText(emptyList()))
-        assertEquals("Connected · robinson8@gmail.com", com.example.a2desktop.ui.connectButtonText(listOf(acc("robinson8@gmail.com", true))))
+        assertEquals("Connected · user1@gmail.com", com.example.a2desktop.ui.connectButtonText(listOf(acc("user1@gmail.com", true))))
         assertEquals("Connected · 2 mailboxes", com.example.a2desktop.ui.connectButtonText(listOf(acc("a@x.com", true), acc("b@x.com", true), acc("c@x.com", false))))
         val on = rig(sampleJobsStore())
         try {
-            assertTrue(green(on.picture().getColor(803, 116 + dy.toInt())) > 40, "a green dot on the button when connected")
+            assertTrue(green(on.picture().getColor(834, 116 + dy.toInt())) > 40, "a green dot on the button when connected")
         } finally {
             on.scene.close()
         }
@@ -561,7 +561,8 @@ class JobsPageUiTest {
             assertTrue("7.1" in r.dev.groups.keys && "8.1" !in r.dev.groups.keys, "and back on the Jobs table: ${r.dev.groups.keys.sorted()}")
             r.click(981f, 117f + dy)
             assertTrue("8.1" in r.dev.groups.keys)
-            r.click(545f, 30f) // the Jobs tab in the top bar goes back to the table too
+            // the Jobs tab in the top bar (found by its name: the tabs moved when Life left the bar) goes back to the table too
+            r.click(r.scene.textBoxes().first { it.first == "Jobs" && it.second.bottom <= 46f }.second.center.x, 30f)
             assertTrue("7.1" in r.dev.groups.keys && "8.1" !in r.dev.groups.keys, "${r.dev.groups.keys.sorted()}")
         } finally {
             r.scene.close()

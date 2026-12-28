@@ -60,6 +60,20 @@ class CareStateTest {
         assertEquals(started, started.ensureStarted(nov7), "a second start changes nothing")
     }
 
+    @Test fun theRemovedProductsAndTheTownTravelWithTheRecord() {
+        val off = SkinState().apply(LinkCareCommand("skin.setRemoved", name = "GLYCOLIC", flag = true)).apply(LinkCareCommand("skin.setTown", name = "53.80,-1.55,Leeds"))
+        assertEquals(setOf(Product.GLYCOLIC), off.removed)
+        assertEquals(off, SkinState.fromWire(off.toWire()))
+        assertEquals(SkinState(), off.apply(LinkCareCommand("skin.setRemoved", name = "GLYCOLIC", flag = false)).apply(LinkCareCommand("skin.setTown", name = "")))
+        assertEquals(SkinState(), SkinState().apply(LinkCareCommand("skin.setRemoved", name = "SUNSCREEN", flag = true)), "not one of the user's products")
+        assertEquals(
+            setOf("skin:removed:GLYCOLIC", "skin:town"),
+            com.example.a2desktop.logic.careChangedKeys(CareState(), CareState(skin = off)),
+        )
+        assertEquals(off.removed, SkinState().mergedWith(off).removed)
+        assertEquals(off.town, SkinState().mergedWith(off).town)
+    }
+
     @Test fun whatWasUsedCanBeRecordedAndForgotten() {
         val used = SkinState().setUsed(nov6, EveningKind.BOTH)
         assertEquals(EveningKind.BOTH, used.log.usedOn(nov6))

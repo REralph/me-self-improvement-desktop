@@ -23,14 +23,12 @@ import com.example.a2desktop.logic.buildWorkSchedule
 import com.example.a2desktop.theme.A2Theme
 import com.example.a2desktop.ui.A2App
 import com.example.a2desktop.ui.CellWork
-import com.example.a2desktop.ui.DAY_OFF_PICK_BUTTON_DP
-import com.example.a2desktop.ui.DAY_OFF_TIME_BUTTON_DP
+import com.example.a2desktop.ui.DAY_OFF_HEADLINE_LONG_SP
+import com.example.a2desktop.ui.DAY_OFF_HEADLINE_SP
 import com.example.a2desktop.ui.DevMode
-import com.example.a2desktop.ui.KEYPAD_BACK_LABEL
-import com.example.a2desktop.ui.KEYPAD_BUTTON_LABEL
-import com.example.a2desktop.ui.KEYPAD_DONE_LABEL
 import com.example.a2desktop.ui.Page
 import com.example.a2desktop.ui.cellFor
+import com.example.a2desktop.ui.dayOffHeadlineSp
 import com.example.a2desktop.ui.mondayOf
 import java.io.File
 import java.nio.file.Files
@@ -53,18 +51,17 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 
 /**
- * The 👾 countdown card at the top of the Calendar's right-hand column, above the Habits card, and the 👾 chip on the Habits card that shows and hides it (PC1.6.1; it was a button in the top bar, PC0.5,
- * until 2026-11-29): where they are, opening and closing, the time left, the three buttons under it (Automatic, Pick your own date and the small time button), the main calendar that is armed to pick a
- * day, the time box (it drops down only when the time button is pressed) and the number pad that drops down under it, and that what it shows follows the clock. The groups are found by their
- * Reference-mode numbers (PC1.6.1 the chip, PC1.14 the card, PC1.14.1 the time left, PC1.14.8 Automatic, PC1.14.9 Pick your own date, PC1.14.16 the time button, PC1.14.10 the time box, PC1.14.11 the Keypad
- * button, PC1.14.12 the pad and PC1.14.12.n its keys, PC1.14.13 the cross, PC1.6 the Habits card) so nothing here depends on a pixel position — except inside the calendar, whose days are worked out from its
- * bounds.
+ * The 👾 countdown card at the top of the Calendar's right-hand column, above the Vitality card, and the 👾 beside the Phone in the top bar that shows and hides it (PC0.11; the chip on the Habits card, PC1.6.1,
+ * was taken away on 2026-12-07): where they are, opening and closing, the time left, the three words under it (Automatic, Pick your own date and the time, written like the date at the top of the Calendar, the
+ * chosen one with a white neon line under it), the main calendar that is armed to pick a day, and the time typed straight over its own words, and that what it shows follows the clock. The groups are found by
+ * their Reference-mode numbers (PC0.11 the 👾 button, PC1.14 the card, PC1.14.1 the time left, PC1.14.8 Automatic, PC1.14.9 Pick your own date, PC1.14.16 the time, PC1.14.10 the place it is typed, PC1.14.18
+ * the ✓ beside it) so nothing here depends on a pixel position — except inside the calendar, whose days are worked out from its bounds.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 class DayOffCardUiTest {
     private val london = ZoneId.of("Europe/London")
     private val width = 1360
-    private val height = 1700 // tall: the card holds a calendar, the time box and the pad, and Habits sits below it, so everything is in view
+    private val height = 1700 // tall: the card and everything under it in its column are in view
 
     private class NoPhone : SnapshotSource {
         override fun fetch(address: LinkAddress, pairingKey: String) = LinkResult.Failed("no phone in tests")
@@ -142,16 +139,19 @@ class DayOffCardUiTest {
         settle()
     }
 
-    /** Presses the 👾 chip on the Habits card (PC1.6.1): the countdown card shows, or hides. */
-    private fun Rig.clickButton() = click(assertNotNull(where("1.6.1"), "the 👾 chip on the Habits card (PC1.6.1)").center)
+    /** Presses the 👾 beside the Phone (PC0.11): the countdown card shows, or hides. */
+    private fun Rig.clickButton() = click(assertNotNull(where("0.11"), "the 👾 beside the Phone (PC0.11)").center)
 
     private fun Rig.clickGroup(id: String) = click(assertNotNull(where(id), "group $id").center)
 
     /** Presses "Pick your own date": the main calendar is armed (nothing drops down: the card stays as short as it was). */
     private fun Rig.openPicker() = clickGroup("1.14.9")
 
-    /** Presses the small time button (PC1.14.16): the time box drops down under the buttons, or goes away again. */
+    /** Presses the time (PC1.14.16): it becomes a place to type in (PC1.14.10), all of it selected and with the keyboard. */
     private fun Rig.openTime() = clickGroup("1.14.16")
+
+    /** Presses the ✓ beside the time being typed (PC1.14.18): the words come back. */
+    private fun Rig.closeTime() = clickGroup("1.14.18")
 
     private fun Rig.pointerAway() {
         scene.sendPointerEvent(PointerEventType.Move, Offset(5f, 400f))
@@ -227,6 +227,17 @@ class DayOffCardUiTest {
         return false
     }
 
+    /** The biggest step any colour channel took between this picture and [other], anywhere in [area]. */
+    private fun Bitmap.mostChange(other: Bitmap, area: Rect): Int {
+        var most = 0
+        for (y in area.top.toInt() until area.bottom.toInt()) for (x in area.left.toInt() until area.right.toInt()) {
+            val a = getColor(x, y)
+            val b = other.getColor(x, y)
+            for (shift in listOf(0, 8, 16)) most = maxOf(most, kotlin.math.abs(((a shr shift) and 0xFF) - ((b shr shift) and 0xFF)))
+        }
+        return most
+    }
+
     /** True when [area] is one colour, give or take the card's faint gradient (a few steps a channel): nothing is drawn in it. Writing is far brighter than that. */
     private fun Bitmap.isFlat(area: Rect): Boolean {
         val first = getColor(area.left.toInt(), area.top.toInt())
@@ -238,12 +249,25 @@ class DayOffCardUiTest {
         return true
     }
 
-    /** How many pixels of [area] are the countdown's neon green (the lit edge of a selected button, or the big time left). */
+    /**
+     * How brightly the white neon line under the word at [word] is lit: the brightest step, away from the card's own dark, in the strip just under the word's writing (the last 4 dp of its box and 2 below).
+     * Nothing is drawn there under a word that is not the chosen one.
+     */
+    private fun Bitmap.underline(word: Rect): Int {
+        var most = 0
+        for (y in (word.bottom - 2f).toInt()..(word.bottom + 1f).toInt()) for (x in (word.left + word.width * 0.3f).toInt() until (word.right - word.width * 0.3f).toInt()) {
+            val c = getColor(x, y)
+            most = maxOf(most, minOf((c shr 16) and 0xFF, (c shr 8) and 0xFF, c and 0xFF)) // white: all three channels high
+        }
+        return most
+    }
+
+    /** How many pixels of [area] are the countdown's neon green (the big time left). */
     private fun Bitmap.greenPixels(area: Rect): Int {
         var count = 0
         for (y in area.top.toInt() until area.bottom.toInt()) for (x in area.left.toInt() until area.right.toInt()) {
             val c = getColor(x, y)
-            if (((c shr 8) and 0xFF) > 220 && ((c shr 16) and 0xFF) < 110 && (c and 0xFF) in 90..170) count++
+            if (((c shr 8) and 0xFF) > 200 && ((c shr 16) and 0xFF) < 140 && (c and 0xFF) < 180) count++ // the big line's green and the buttons' neon
         }
         return count
     }
@@ -252,23 +276,66 @@ class DayOffCardUiTest {
 
     private val whole = Rect(0f, 0f, 1360f, 1700f)
 
-    // ---- the 👾 chip on the Habits card ----
+    // ---- the 👾 button ----
 
-    @Test fun theTopBarHasNoAlienButtonAnyMore() {
+    @Test fun theAlienIsBackBesideThePhoneInTheTopBarAndTheOldNumberStaysRetired() {
         val r = rig()
         try {
-            assertNull(r.where("0.5"), "PC0.5 is retired: the 👾 moved to the Habits card")
-            assertNotNull(r.where("1.6.1"), "and it is the chip there (PC1.6.1)")
+            assertNull(r.where("0.5"), "the first top-bar 👾 (PC0.5) stays retired")
+            val phone = assertNotNull(r.where("0.8"), "the jelly phone")
+            val alien = assertNotNull(r.where("0.11"), "the 👾 beside it (PC0.11, 2026-12-02: \"the alien should be beside the phone\")")
+            val settings = assertNotNull(r.where("0.9"), "Settings")
+            assertTrue(alien.left >= phone.right - 6f && alien.left - phone.right < 24f, "right beside the phone: phone $phone, alien $alien")
+            assertTrue(alien.right <= settings.left + 1f, "before Settings: alien $alien, settings $settings")
+            assertEquals(phone.center.y, alien.center.y, 4f, "on the same line")
+            assertTrue(alien.bottom <= 46f, "inside the top bar")
+            assertNull(r.where("1.6.1"), "and the 👾 chip on the Habits section (PC1.6.1) is gone since 2026-12-07: this is the only 👾 button")
         } finally {
             r.scene.close()
         }
     }
 
-    @Test fun theChipSaysTheHoursAndMinutesLeftAndFollowsTheClockTheTimeToCountToAndThePick() {
-        fun chip(now: ZonedDateTime, timer: DayOffTimerStore = DayOffTimerStore(null)): Pair<Bitmap, Rect> {
-            val r = rig(now = now, timer = timer)
+    @Test fun theAlienBesideThePhoneShowsAndHidesTheCountdownAndIsLitByAPurpleGlowAndNothingElse() {
+        val r = rig()
+        try {
+            assertNull(r.where("1.14"), "the card is not showing")
+            val area = assertNotNull(r.where("0.11"))
+            r.pointerAway()
+            val hidden = r.settle().toBitmap()
+            r.clickGroup("0.11")
+            assertNotNull(r.where("1.14"), "pressed: the countdown card with the hours and minutes")
+            r.pointerAway()
+            val shown = r.settle().toBitmap()
+            assertTrue(shown.purplePixels(area) > hidden.purplePixels(area) + 100, "a purple glow comes up behind the 👾: ${shown.purplePixels(area)} purple pixels against ${hidden.purplePixels(area)}")
+            // ... and nothing else: no circle, no box. The glow follows the 👾's own shape, so by the button's corners it has all but faded away.
+            for (corner in listOf(Rect(area.left, area.top, area.left + 3f, area.top + 3f), Rect(area.right - 3f, area.bottom - 3f, area.right, area.bottom))) {
+                val change = shown.mostChange(hidden, corner)
+                assertTrue(change <= 40, "no box round it: the corner $corner changed by $change")
+            }
+            r.clickGroup("0.11")
+            assertNull(r.where("1.14"), "pressed again: the card goes")
+        } finally {
+            r.scene.close()
+        }
+    }
+
+    @Test fun fromAnotherPageTheAlienGoesToTheCalendarWithTheCountdownShowing() {
+        val r = rig(page = Page.GYM)
+        try {
+            assertNull(r.where("1.2"), "on the Gym page there is no month grid")
+            r.clickGroup("0.11")
+            assertNotNull(r.where("1.2"), "the Calendar")
+            assertNotNull(r.where("1.14"), "with the countdown card showing")
+        } finally {
+            r.scene.close()
+        }
+    }
+
+    @Test fun theTimeLeftFollowsTheClockTheTimeToCountToAndThePick() {
+        fun timeLeft(now: ZonedDateTime, timer: DayOffTimerStore = DayOffTimerStore(null)): Pair<Bitmap, Rect> {
+            val r = rig(now = now, timer = timer, open = true)
             try {
-                val area = assertNotNull(r.where("1.6.1"), "the 👾 chip (PC1.6.1)")
+                val area = assertNotNull(r.where("1.14.1"), "the time left (PC1.14.1)")
                 r.pointerAway()
                 return r.settle().toBitmap() to area
             } finally {
@@ -276,36 +343,64 @@ class DayOffCardUiTest {
             }
         }
         val afternoon = ZonedDateTime.of(2026, 11, 11, 14, 0, 0, 0, london)
-        val (base, area) = chip(afternoon)
-        val (same, _) = chip(afternoon)
-        val (later, _) = chip(afternoon.plusMinutes(1))
-        val (otherTime, _) = chip(afternoon, DayOffTimerStore(null).also { it.changeTime(LocalTime.of(7, 0)) })
-        val (picked, _) = chip(afternoon, DayOffTimerStore(null).also { it.pick(nov(20), LocalTime.of(8, 30)) })
-        val (passed, _) = chip(afternoon, DayOffTimerStore(null).also { it.pick(nov(10), LocalTime.of(8, 30)) })
-        assertFalse(base.pixelsDiffer(same, area), "the same moment draws the same chip")
-        assertTrue(base.pixelsDiffer(later, area), "a minute later: the minutes on the chip have changed")
-        assertTrue(base.pixelsDiffer(otherTime, area), "another time to count to: the chip says another time left")
-        assertTrue(base.pixelsDiffer(picked, area), "a date picked: the chip counts to that date")
-        assertTrue(base.pixelsDiffer(passed, area), "a moment that has passed: the chip says so")
+        val (base, area) = timeLeft(afternoon)
+        val (same, _) = timeLeft(afternoon)
+        val (later, _) = timeLeft(afternoon.plusMinutes(1))
+        val (otherTime, _) = timeLeft(afternoon, DayOffTimerStore(null).also { it.changeTime(LocalTime.of(7, 0)) })
+        val (picked, _) = timeLeft(afternoon, DayOffTimerStore(null).also { it.pick(nov(20), LocalTime.of(8, 30)) })
+        val (passed, _) = timeLeft(afternoon, DayOffTimerStore(null).also { it.pick(nov(10), LocalTime.of(8, 30)) })
+        assertFalse(base.pixelsDiffer(same, area), "the same moment draws the same time left")
+        assertTrue(base.pixelsDiffer(later, area), "a minute later: the minutes have changed")
+        assertTrue(base.pixelsDiffer(otherTime, area), "another time to count to: another time left")
+        assertTrue(base.pixelsDiffer(picked, area), "a date picked: it counts to that date")
+        // 2026-12-02: a picked moment that has gone by is let go — the countdown goes back to the next days off by itself — so it reads exactly as it does on Automatic.
+        assertFalse(base.pixelsDiffer(passed, area), "a moment that has passed: it counts to the next days off again, as on Automatic")
     }
 
-    @Test fun theChipIsSmallAtTheRightOfTheHabitsTitleAndLitWhileTheCardIsShowing() {
-        val closed = rig()
-        val open = rig(open = true)
+    @Test fun aDateMonthsAwayKeepsTheBigLineOnOneLine() {
+        // 2026-12-06: a date months away is said in months, days and hours — "2 months 20 days 17 hours 5 minutes" on the card (35 letters, set a little smaller): it still fits.
+        val far = DayOffTimerStore(null).also { it.pick(LocalDate.of(2027, 2, 1), LocalTime.of(7, 5)) }
+        val automatic = rig(open = true)
+        val months = rig(timer = far, open = true)
         try {
-            val habits = assertNotNull(closed.where("1.6"), "the Habits card")
-            val chip = assertNotNull(closed.where("1.6.1"), "the 👾 chip")
-            assertTrue(chip.left > habits.center.x && chip.right <= habits.right, "at the right of the card: $chip in $habits")
-            assertTrue(chip.top >= habits.top && chip.bottom <= habits.top + 80f, "in its title row")
-            assertTrue(chip.height < 36f && chip.width < 120f, "small: ${chip.width} x ${chip.height}")
-            closed.pointerAway(); open.pointerAway()
-            val a = closed.settle().toBitmap()
-            val b = open.settle().toBitmap()
-            assertTrue(b.greenPixels(open.where("1.6.1")!!) > a.greenPixels(chip) + 10, "lit in the countdown's green while the card is showing")
-            closed.shot("dayoff_chip")
+            val usual = assertNotNull(automatic.where("1.14.1"), "the time left, on Automatic")
+            val long = assertNotNull(months.where("1.14.1"), "the time left, months away")
+            assertTrue(long.height < usual.height + 2f, "the big line is one line either way: ${long.height} against ${usual.height}")
+            assertTrue(long.right <= assertNotNull(months.where("1.14")).right, "and inside the card")
         } finally {
-            closed.scene.close()
-            open.scene.close()
+            automatic.scene.close()
+            months.scene.close()
+        }
+    }
+
+    @Test fun theBigLineIsSetSmallerOnlyWhenItsWordsAreLong() {
+        assertEquals(DAY_OFF_HEADLINE_SP, dayOffHeadlineSp("1 day 18 hours 30 minutes"))
+        assertEquals(DAY_OFF_HEADLINE_SP, dayOffHeadlineSp("26 days 6 hours 49 minutes"))
+        assertEquals(DAY_OFF_HEADLINE_LONG_SP, dayOffHeadlineSp("1 month 26 days 6 hours 49 minutes"))
+        assertEquals(DAY_OFF_HEADLINE_LONG_SP, dayOffHeadlineSp("36 months 30 days 23 hours 59 minutes"))
+    }
+
+    /** How many pixels of [area] are purple (red and blue well above green): the 👾 itself, or the glow behind it. */
+    private fun Bitmap.purplePixels(area: Rect): Int {
+        var count = 0
+        for (y in area.top.toInt() until area.bottom.toInt()) for (x in area.left.toInt() until area.right.toInt()) {
+            val c = getColor(x, y)
+            if (((c shr 16) and 0xFF) - ((c shr 8) and 0xFF) > 25 && (c and 0xFF) - ((c shr 8) and 0xFF) > 40) count++
+        }
+        return count
+    }
+
+    // ---- the card opens straight on the time left (the line above it, PC1.14.17, went on 2026-12-13) ----
+
+    @Test fun theCardOpensStraightOnTheTimeLeftWithNoLineAboveIt() {
+        val r = rig(open = true)
+        try {
+            assertNull(r.where("1.14.17"), "the line that said where the date comes from is gone")
+            val left = assertNotNull(r.where("1.14.1"), "the time left")
+            r.pointerAway()
+            assertTrue(r.settle().toBitmap().greenPixels(left) > 40, "the big green line")
+        } finally {
+            r.scene.close()
         }
     }
 
@@ -315,23 +410,22 @@ class DayOffCardUiTest {
         val r = rig()
         try {
             assertNull(r.where("1.14"), "hidden: nothing is added to the Calendar")
-            assertNotNull(r.where("1.6"), "the Habits card is at the top as before")
+            assertNotNull(r.where("1.15"), "the Vitality card is there")
         } finally {
             r.scene.close()
         }
     }
 
-    @Test fun theCardSitsAtTheTopOfTheRightHandColumnAboveHabits() {
+    @Test fun theCardSitsAtTheTopOfTheRightHandColumnAboveTheVitalityCard() {
         val r = rig(open = true)
         try {
             val card = assertNotNull(r.where("1.14"), "the countdown card (PC1.14)")
-            val habits = assertNotNull(r.where("1.6"), "the Habits card (PC1.6)")
-            val upcoming = assertNotNull(r.where("1.16"), "the Upcoming card (PC1.16)")
-            assertTrue(card.bottom <= upcoming.top, "above Upcoming, which sits right under it: card bottom ${card.bottom}, Upcoming top ${upcoming.top}")
-            assertEquals(card.left, upcoming.left, 1f, "the same column as Upcoming")
-            assertTrue(card.bottom <= habits.top, "above Habits: card bottom ${card.bottom}, Habits top ${habits.top}")
-            assertEquals(card.left, habits.left, 1f, "the same column")
-            assertEquals(card.width, habits.width, 1f, "the same width")
+            val vitality = assertNotNull(r.where("1.15"), "the Vitality card (PC1.15)")
+            val todo = assertNotNull(r.where("1.16"), "the To do card (PC1.16)")
+            assertTrue(todo.right < card.left, "To do moved to the left-hand column (2026-12-13)")
+            assertTrue(card.bottom <= vitality.top, "above the Vitality card: card bottom ${card.bottom}, Vitality top ${vitality.top}")
+            assertEquals(card.left, vitality.left, 1f, "the same column")
+            assertEquals(card.width, vitality.width, 1f, "the same width")
             assertTrue(card.top < 120f, "right at the top of the page (below the bar): ${card.top}")
             assertTrue(card.left > width * 0.6f, "in the right-hand column: ${card.left}")
             assertNull(r.where("0.6"), "there is no panel sliding up from the bottom any more")
@@ -353,63 +447,51 @@ class DayOffCardUiTest {
         }
     }
 
-    @Test fun theCrossInTheCardPutsItAway() {
+    @Test fun theCardHasNoCrossTheAlienPutsItAway() {
         val r = rig(open = true)
         try {
-            val cross = assertNotNull(r.where("1.14.13"), "the cross (PC1.14.13)")
-            val card = r.where("1.14")!!
-            assertTrue(cross.right <= card.right && cross.top >= card.top && cross.top < card.top + 30f, "in the top-right corner of the card")
-            r.click(cross.center)
+            assertNull(r.where("1.14.13"), "the cross went on 2026-12-13")
+            r.clickButton()
             assertNull(r.where("1.14"))
         } finally {
             r.scene.close()
         }
     }
 
-    // ---- what is in the card: the time left and three buttons, nothing else until a date is to be picked or the time button is pressed ----
+    // ---- what is in the card: the time left and three words, nothing else ----
 
-    @Test fun theCardIsTheTimeLeftAndThreeButtonsSideBySideAndNothingElse() {
+    @Test fun theCardIsTheTimeLeftAndThreeWordsSideBySideAndNothingElse() {
         val r = rig(open = true)
         try {
             val card = r.where("1.14")!!
             val left = assertNotNull(r.where("1.14.1"), "the time left")
             val automatic = assertNotNull(r.where("1.14.8"), "the Automatic button (PC1.14.8)")
             val pick = assertNotNull(r.where("1.14.9"), "the Pick your own date button (PC1.14.9)")
-            val time = assertNotNull(r.where("1.14.16"), "the time button (PC1.14.16)")
-            assertTrue(left.bottom <= automatic.top, "the buttons are under the time left")
-            assertTrue(automatic.right <= pick.left + 1f && pick.right <= time.left + 1f, "Automatic, Pick your own date, then the small time button, left to right")
+            val time = assertNotNull(r.where("1.14.16"), "the time (PC1.14.16)")
+            assertTrue(left.bottom <= automatic.top, "the words are under the time left")
+            assertTrue(automatic.right <= pick.left + 1f && pick.right <= time.left + 1f, "Automatic, Pick your own date, then the time, left to right")
             assertEquals(automatic.top, pick.top, 1f, "side by side")
-            assertEquals(automatic.top, time.top, 1f, "the time button is on the same row: the card does not grow upwards or downwards for it")
-            assertEquals(DAY_OFF_PICK_BUTTON_DP.toFloat(), pick.width, 1f, "Pick your own date is as wide as its words need (Automatic has what is left of the row)")
-            assertTrue(automatic.width > 100f, "and Automatic still has room for its label: ${automatic.width}")
-            assertEquals(DAY_OFF_TIME_BUTTON_DP.toFloat(), time.width, 1f, "and the time button is small")
-            assertEquals(40f, automatic.height, 1f, "one line of text: a label that wrapped would make the button taller")
-            assertEquals(40f, time.height, 1f, "the time button is one line too")
+            assertEquals(automatic.top, time.top, 1f, "the time is on the same row: the card does not grow upwards or downwards for it")
+            assertTrue(time.width < automatic.width && time.width < pick.width, "and the time is the smallest of the three")
+            assertEquals(30f, automatic.height, 1f, "one line of text")
+            assertEquals(30f, time.height, 1f, "the time is one line too")
             listOf(left, automatic, pick, time).forEach { assertTrue(it.left >= card.left && it.right <= card.right && it.bottom <= card.bottom, "inside the card") }
             assertTrue(left.top - card.top < 24f, "no title above the time left, just the card's own edge: ${left.top - card.top}")
-            // Nothing is dropped down yet: no calendar, no time box, no keypad, no wheels, no Use automatic, no hint.
-            listOf("1.14.7", "1.14.10", "1.14.11", "1.14.12", "1.14.14", "1.14.4", "1.14.5", "1.14.6").forEach { assertNull(r.where(it), "$it is not showing yet") }
+            // Nothing else: no calendar, no place to type in until the time is pressed, no number pad, no wheels, no Use automatic, no hint.
+            listOf("1.14.7", "1.14.10", "1.14.11", "1.14.12", "1.14.14", "1.14.18", "1.14.4", "1.14.5", "1.14.6").forEach { assertNull(r.where(it), "$it is not showing") }
             r.shot("dayoff_card_closed")
         } finally {
             r.scene.close()
         }
     }
 
-    @Test fun noButtonLabelIsCutOffAtTheEdge() {
+    @Test fun noWordIsCutOffAtTheEdge() {
         val r = rig(open = true)
         try {
-            r.pointerAway()
-            val picture = r.settle().toBitmap()
-            // A label that fits has its button's padding empty beyond it; one that is too long runs on to the very end of the room it was given (the first version of the three-button row cut "Pick your own date" to
-            // "Pick your own dat"). So the strip just inside the padding must hold no bright text pixels.
-            listOf("1.14.8" to "Automatic", "1.14.9" to "Pick your own date", "1.14.16" to "the time").forEach { (id, name) ->
-                val b = assertNotNull(r.where(id), id)
-                var bright = 0
-                for (y in (b.top + 10f).toInt() until (b.bottom - 10f).toInt()) for (x in (b.right - 8f).toInt() until (b.right - 5f).toInt()) {
-                    val c = picture.getColor(x, y)
-                    if ((((c shr 16) and 0xFF) * 299 + ((c shr 8) and 0xFF) * 587 + (c and 0xFF) * 114) / 1000 > 150) bright++
-                }
-                assertEquals(0, bright, "the label of $name ($id) is cut off at the right edge of its button")
+            r.settle()
+            // The words are the buttons (no box round them): none may be squeezed narrower than itself (the first three-button row cut "Pick your own date" to "Pick your own dat").
+            listOf("👾 Automatic", "📅 Pick your own date", "🕒 ").forEach { label ->
+                assertEquals(false, r.scene.isCutOff(label), "the label starting \"$label\" is all there")
             }
         } finally {
             r.scene.close()
@@ -421,9 +503,10 @@ class DayOffCardUiTest {
         try {
             r.openPicker()
             // PC1.14.2 and PC1.14.3 (the date and month wheels), PC1.14.4 and PC1.14.5 (the hour and minute wheels), PC1.14.6 (Use automatic) and PC0.6.x (the old
-            // bottom panel) are retired: the buttons, the main calendar and the time box replace them (PC1.14.7, the card's own calendar of three rows of weeks, went on 2026-11-26;
-            // PC1.14.14, the hint line, and PC0.5, the top bar's 👾 button, on 2026-11-29).
-            listOf("1.14.2", "1.14.3", "1.14.4", "1.14.5", "1.14.6", "1.14.7", "1.14.14", "0.5", "0.6", "0.6.1", "0.6.2", "0.6.3").forEach { assertNull(r.where(it), it) }
+            // bottom panel) are retired: the words, the main calendar and typing the time replace them (PC1.14.7, the card's own calendar of three rows of weeks, went on 2026-11-26;
+            // PC1.14.14, the hint line, and PC0.5, the top bar's 👾 button, on 2026-11-29; PC1.14.11, the number pad's key, and PC1.14.12, the pad, on 2026-12-14).
+            r.openTime()
+            listOf("1.14.2", "1.14.3", "1.14.4", "1.14.5", "1.14.6", "1.14.7", "1.14.11", "1.14.12", "1.14.14", "0.5", "0.6", "0.6.1", "0.6.2", "0.6.3").forEach { assertNull(r.where(it), it) }
         } finally {
             r.scene.close()
         }
@@ -439,25 +522,46 @@ class DayOffCardUiTest {
         }
     }
 
-    // ---- the two buttons ----
+    // ---- the words, and which of them is lit ----
 
-    @Test fun theButtonThatSaysHowItIsCountingIsLitInGreen() {
+    @Test fun theChosenWordHasAWhiteNeonLineUnderItAndTheOthersHaveNone() {
         val automatic = rig(open = true)
         val picked = rig(open = true, timer = DayOffTimerStore(null).also { it.pick(nov(20), LocalTime.of(8, 30)) })
         try {
             automatic.pointerAway(); picked.pointerAway()
             val a = automatic.settle().toBitmap()
             val p = picked.settle().toBitmap()
-            val (aAuto, aPick) = automatic.where("1.14.8")!! to automatic.where("1.14.9")!!
-            assertTrue(a.greenPixels(aAuto) > 20, "counting to the next days off: Automatic is lit (${a.greenPixels(aAuto)} green pixels)")
-            assertEquals(0, a.greenPixels(aPick), "and Pick your own date is not")
+            val (aAuto, aPick, aTime) = Triple(automatic.where("1.14.8")!!, automatic.where("1.14.9")!!, automatic.where("1.14.16")!!)
+            assertTrue(a.underline(aAuto) > 180, "counting to the next days off: Automatic has its white line (${a.underline(aAuto)})")
+            assertTrue(a.underline(aPick) < 80, "and Pick your own date has none (${a.underline(aPick)})")
+            assertTrue(a.underline(aTime) < 80, "nor has the time (${a.underline(aTime)})")
             val (pAuto, pPick) = picked.where("1.14.8")!! to picked.where("1.14.9")!!
-            assertEquals(0, p.greenPixels(pAuto), "a date picked: Automatic is not lit")
-            assertTrue(p.greenPixels(pPick) > 20, "and Pick your own date is (${p.greenPixels(pPick)} green pixels)")
-            picked.shot("dayoff_card_picked_buttons")
+            assertTrue(p.underline(pAuto) < 80, "a date picked: Automatic's line is out (${p.underline(pAuto)})")
+            assertTrue(p.underline(pPick) > 180, "and Pick your own date has it (${p.underline(pPick)})")
+            automatic.shot("dayoff_card_automatic_words")
+            picked.shot("dayoff_card_picked_words")
         } finally {
             automatic.scene.close()
             picked.scene.close()
+        }
+    }
+
+    @Test fun pressingPickYourOwnDatePutsAutomaticsLineOutAtOnceAndAutomaticPutsItBack() {
+        // The fault of 2026-12-14: Automatic stayed lit while the calendar was armed, so two were lit at once.
+        val r = rig(open = true)
+        try {
+            r.openPicker()
+            r.pointerAway()
+            var bitmap = r.settle().toBitmap()
+            assertTrue(bitmap.underline(r.where("1.14.9")!!) > 180, "Pick your own date is lit as soon as it is pressed")
+            assertTrue(bitmap.underline(r.where("1.14.8")!!) < 80, "and Automatic is not (${bitmap.underline(r.where("1.14.8")!!)})")
+            r.clickGroup("1.14.8")
+            r.pointerAway()
+            bitmap = r.settle().toBitmap()
+            assertTrue(bitmap.underline(r.where("1.14.8")!!) > 180, "Automatic again: its line is back")
+            assertTrue(bitmap.underline(r.where("1.14.9")!!) < 80, "and Pick your own date's is out")
+        } finally {
+            r.scene.close()
         }
     }
 
@@ -465,22 +569,22 @@ class DayOffCardUiTest {
         val r = rig(open = true)
         try {
             val cardBefore = r.where("1.14")!!
-            val habitsBefore = r.where("1.6")!!
+            val vitalityBefore = r.where("1.15")!!
             val pick = r.where("1.14.9")!!
             r.pointerAway()
             val before = r.settle().toBitmap()
             r.openPicker()
             r.pointerAway()
-            assertTrue(r.settle().toBitmap().pixelsDiffer(before, pick), "the button now says 'Press a day…' and is lit")
-            assertEquals(cardBefore.height, r.where("1.14")!!.height, 1f, "arming adds nothing to the card: no hint line, no time box — it stays as short as it was")
-            listOf("1.14.10", "1.14.11", "1.14.12", "1.14.14").forEach { assertNull(r.where(it), "$it is not down: the time box comes only with its own button") }
+            assertTrue(r.settle().toBitmap().pixelsDiffer(before, pick), "the words now say 'Press a day…' and are lit")
+            assertEquals(cardBefore.height, r.where("1.14")!!.height, 1f, "arming adds nothing to the card: no hint line — it stays as short as it was")
+            listOf("1.14.10", "1.14.11", "1.14.12", "1.14.14").forEach { assertNull(r.where(it), "$it is not down") }
             assertNull(r.where("1.14.7"), "and no calendar of its own — the main calendar is what is picked on")
             assertNull(r.timer.pickedDate, "arming it picks nothing")
             r.shot("dayoff_card_armed")
             r.openPicker()
             r.pointerAway()
-            assertFalse(r.settle().toBitmap().pixelsDiffer(before, pick), "pressed again: the button is as it was")
-            assertEquals(habitsBefore.top, r.where("1.6")!!.top, 1f, "and Habits has not moved")
+            assertFalse(r.settle().toBitmap().pixelsDiffer(before, pick), "pressed again: the words are as they were")
+            assertEquals(vitalityBefore.top, r.where("1.15")!!.top, 1f, "and the Vitality card has not moved")
             r.pressDay(nov(20))
             assertNull(r.timer.pickedDate, "no longer armed: a day pressed is only looked at")
         } finally {
@@ -488,59 +592,45 @@ class DayOffCardUiTest {
         }
     }
 
-    @Test fun theTimeButtonDropsTheTimeBoxDownUnderTheButtonsAndPutsItAwayAgain() {
+    @Test fun pressingTheTimeTurnsItIntoAPlaceToTypeInWhereItStandsAndNothingDropsDown() {
         val r = rig(open = true)
         try {
-            val habitsBefore = r.where("1.6")!!
+            val vitalityBefore = r.where("1.15")!!
             val cardBefore = r.where("1.14")!!
-            val button = assertNotNull(r.where("1.14.16"), "the time button (PC1.14.16)")
-            assertNull(r.where("1.14.10"), "the time box is not showing: the card stays short")
+            val words = assertNotNull(r.where("1.14.16"), "the time (PC1.14.16)")
+            assertNull(r.where("1.14.10"), "nothing to type in yet")
+            assertNull(r.where("1.14.18"), "and no ✓")
             r.openTime()
-            val box = assertNotNull(r.where("1.14.10"), "pressing the button drops the time box down")
-            assertNotNull(r.where("1.14.11"), "with its round pad key")
-            assertTrue(button.bottom <= box.top, "under the buttons")
-            assertTrue(r.where("1.14")!!.height > cardBefore.height + 20f, "the card grows only then")
-            assertNull(r.where("1.14.12"), "the number pad is not down until its key is pressed")
-            r.shot("dayoff_card_time_button")
-            r.openTime()
-            listOf("1.14.10", "1.14.11").forEach { assertNull(r.where(it), "$it put away again") }
-            assertEquals(cardBefore.height, r.where("1.14")!!.height, 1f, "the card is as short as it was")
-            assertEquals(habitsBefore.top, r.where("1.6")!!.top, 1f, "and Habits is back where it was")
+            val box = assertNotNull(r.where("1.14.10"), "pressed: the time is a place to type in")
+            val done = assertNotNull(r.where("1.14.18"), "with a ✓")
+            assertEquals(words.center.y, box.center.y, 3f, "where the words were, not under the card")
+            assertTrue(done.left >= box.right - 1f, "the ✓ is to the right of the time: $box, $done")
+            assertEquals(cardBefore.height, r.where("1.14")!!.height, 1f, "nothing drops down: the card is as it was")
+            assertEquals(vitalityBefore.top, r.where("1.15")!!.top, 1f, "and the Vitality card has not moved")
+            r.shot("dayoff_card_time_being_typed")
+            r.closeTime()
+            listOf("1.14.10", "1.14.18").forEach { assertNull(r.where(it), "$it put away again") }
+            assertNotNull(r.where("1.14.16"), "the words are back")
         } finally {
             r.scene.close()
         }
     }
 
-    @Test fun theTimeButtonIsLitWhileTheBoxIsDownAndSaysTheTimeItCountsTo() {
+    @Test fun theTimeNeverHasALineUnderItAndSaysTheTimeItCountsTo() {
         val early = rig(open = true)
         val late = rig(open = true, timer = DayOffTimerStore(null).also { it.changeTime(LocalTime.of(19, 45)) })
         try {
             early.pointerAway(); late.pointerAway()
             val area = early.where("1.14.16")!!
-            assertTrue(early.settle().toBitmap().pixelsDiffer(late.settle().toBitmap(), area), "the button says 08:30 or 19:45")
-            val closed = early.settle().toBitmap()
-            assertEquals(0, closed.greenPixels(area), "not lit while the box is up")
+            assertTrue(early.settle().toBitmap().pixelsDiffer(late.settle().toBitmap(), area), "the words say 08:30 or 19:45")
+            assertTrue(early.settle().toBitmap().underline(area) < 80, "no line under it at rest")
             early.openTime(); early.pointerAway()
-            assertTrue(early.settle().toBitmap().greenPixels(early.where("1.14.16")!!) > 20, "lit while the box is down")
+            val box = early.where("1.14.10")!!
+            val row = Rect(box.left, area.top, box.right, area.bottom)
+            assertTrue(early.settle().toBitmap().underline(row) < 80, "and none while it is typed (${early.settle().toBitmap().underline(row)})")
         } finally {
             early.scene.close()
             late.scene.close()
-        }
-    }
-
-    @Test fun pickingAndAutomaticLeaveTheTimeBoxAsTheTimeButtonLeftIt() {
-        val r = rig(open = true)
-        try {
-            r.openTime()
-            r.openPicker()
-            assertNotNull(r.where("1.14.10"), "arming the calendar does not put the time box away")
-            r.pressDay(nov(20))
-            r.clickGroup("1.14.8")
-            assertNotNull(r.where("1.14.10"), "nor does Automatic: the time is the time of day it counts to on the days off and on a picked day alike")
-            r.openTime()
-            assertNull(r.where("1.14.10"), "only the time button puts it away")
-        } finally {
-            r.scene.close()
         }
     }
 
@@ -585,12 +675,10 @@ class DayOffCardUiTest {
     @Test fun pressingPickYourOwnDateAgainPutsTheArmingAwayButKeepsTheDateAndTheCardCountingToIt() {
         val r = rig(open = true)
         try {
-            r.openTime()
             r.openPicker()
             r.pressDay(nov(20))
-            r.openPicker() // the button again: stop picking
+            r.openPicker() // the words again: stop picking
             assertEquals(nov(20), r.timer.pickedDate, "the date stays")
-            assertNotNull(r.where("1.14.10"), "the time box is the time button's: it stays down")
             r.pressDay(nov(25))
             assertEquals(nov(20), r.timer.pickedDate, "no longer armed: a day pressed now is only looked at")
             r.openPicker() // arm again
@@ -643,17 +731,14 @@ class DayOffCardUiTest {
         }
     }
 
-    @Test fun automaticWhileItIsAlreadyAutomaticJustPutsTheArmingAwayAndLeavesTheTimeBoxAlone() {
+    @Test fun automaticWhileItIsAlreadyAutomaticJustPutsTheArmingAway() {
         val r = rig(open = true)
         try {
             r.openPicker()
-            r.openTime()
-            assertNotNull(r.where("1.14.10"))
             r.clickGroup("1.14.8")
-            assertNotNull(r.where("1.14.10"), "the time box is the time button's: Automatic leaves it as it was")
             assertNull(r.timer.pickedDate)
             r.pressDay(nov(20))
-            assertNull(r.timer.pickedDate, "and the calendar is not armed any more")
+            assertNull(r.timer.pickedDate, "the calendar is not armed any more")
         } finally {
             r.scene.close()
         }
@@ -663,7 +748,7 @@ class DayOffCardUiTest {
         val r = rig(open = true)
         try {
             r.openPicker()
-            r.clickGroup("1.14.13") // the cross
+            r.clickButton()          // the 👾 closes the card
             assertNull(r.where("1.14"), "the card is away")
             r.clickButton()          // and back
             r.pressDay(nov(20))
@@ -673,15 +758,15 @@ class DayOffCardUiTest {
         }
     }
 
-    // ---- the time box: floating, with the colon put in by itself ----
+    // ---- the time: typed over its own words, with the colon put in by itself ----
 
-    @Test fun theTimeBoxTakesTheKeyboardAfterADayIsPressedSoTheTimeCanBeTypedAtOnce() {
+    @Test fun pressingTheTimeGivesItTheKeyboardSoANewOneCanBeTypedAtOnce() {
         val r = rig(open = true)
         try {
             r.openPicker()
-            r.openTime()
             r.pressDay(nov(14))
-            r.type("1730") // nothing clicked or tabbed: the box already has the keyboard
+            r.openTime()
+            r.type("1730") // nothing else clicked: the time has the keyboard, all of it selected
             assertEquals(LocalTime.of(17, 30), r.timer.time, "typed 1730: the colon went in by itself and the whole time was used at once")
             assertEquals(nov(14), r.timer.pickedDate, "the date stays")
             r.shot("dayoff_card_time_typed")
@@ -693,9 +778,7 @@ class DayOffCardUiTest {
     @Test fun theTimeCanBeTypedBeforeAnyDayIsPressedAndItIsTheTimeItCountsToOnTheDaysOff() {
         val r = rig(open = true)
         try {
-            r.openPicker()
             r.openTime()
-            r.clickGroup("1.14.10")
             r.type("0745")
             assertEquals(LocalTime.of(7, 45), r.timer.time)
             assertNull(r.timer.pickedDate, "no day was pressed: it is the time of day it counts to on the days off")
@@ -704,27 +787,12 @@ class DayOffCardUiTest {
         }
     }
 
-    @Test fun clickingTheTimeBoxAndTypingWorksToo() {
-        val r = rig(open = true)
-        try {
-            r.openPicker()
-            r.openTime()
-            r.clickGroup("1.14.10")
-            r.type("2215")
-            assertEquals(LocalTime.of(22, 15), r.timer.time)
-        } finally {
-            r.scene.close()
-        }
-    }
-
     @Test fun aNewTimeTypedOverAWholeOneStartsAgainInsteadOfBeingLostOffTheEnd() {
         val r = rig(open = true)
         try {
-            r.openPicker()
             r.openTime()
-            r.clickGroup("1.14.10")
             r.type("0830")
-            r.type("945") // the box held a whole time: this is a new one, 9:45, not "0830" with digits lost
+            r.type("945") // there was a whole time: this is a new one, 9:45, not "0830" with digits lost
             assertEquals(LocalTime.of(9, 45), r.timer.time)
             r.type("2000")
             assertEquals(LocalTime.of(20, 0), r.timer.time)
@@ -736,13 +804,11 @@ class DayOffCardUiTest {
     @Test fun aBurstOfKeysTypedBetweenTwoFramesAllCountEvenOverAWholeTime() {
         val r = rig(open = true)
         try {
-            r.openPicker()
             r.openTime()
-            r.clickGroup("1.14.10")
             r.typeBurst("0830")
             assertEquals(LocalTime.of(8, 30), r.timer.time, "four keys at once into the selected time")
             r.typeBurst("1852")
-            assertEquals(LocalTime.of(18, 52), r.timer.time, "and four more over the whole time that is now in the box: all four count, none is lost")
+            assertEquals(LocalTime.of(18, 52), r.timer.time, "and four more over the whole time that is now there: all four count, none is lost")
             r.typeBurst("945")
             assertEquals(LocalTime.of(9, 45), r.timer.time, "three keys make 9:45")
         } finally {
@@ -750,47 +816,49 @@ class DayOffCardUiTest {
         }
     }
 
-    @Test fun aShortTimeIsUsedWhenEnterIsPressed() {
+    @Test fun enterUsesAShortTimeAndBringsTheWordsBack() {
         val r = rig(open = true)
         try {
-            r.openPicker()
             r.openTime()
-            r.clickGroup("1.14.10")
             r.type("17")
             assertEquals(LocalTime.of(8, 30), r.timer.time, "17 alone is not a whole time yet")
             r.press(java.awt.event.KeyEvent.VK_ENTER, '\n')
             assertEquals(LocalTime.of(17, 0), r.timer.time, "Enter makes it 17:00")
+            assertNull(r.where("1.14.10"), "and the words are back")
+            assertNotNull(r.where("1.14.16"))
         } finally {
             r.scene.close()
         }
     }
 
-    @Test fun aShortTimeIsUsedWhenYouLeaveTheBoxToo() {
-        val r = rig(open = true)
+    @Test fun theTickAndLeavingTheTimeUseAShortTimeToo() {
+        val byTick = rig(open = true)
+        val byLeaving = rig(open = true)
         try {
-            r.openPicker()
-            r.openTime()
-            r.clickGroup("1.14.10")
-            r.type("17")
-            assertEquals(LocalTime.of(8, 30), r.timer.time, "17 alone is not a whole time yet")
-            r.clickGroup("1.14.11") // the 123 button: the cursor leaves the box
-            assertEquals(LocalTime.of(17, 0), r.timer.time, "leaving the box makes it 17:00")
+            byTick.openTime()
+            byTick.type("17")
+            byTick.closeTime()
+            assertEquals(LocalTime.of(17, 0), byTick.timer.time, "the ✓ makes it 17:00")
+            byLeaving.openTime()
+            byLeaving.type("19")
+            byLeaving.clickGroup("1.14.8") // Automatic takes the keyboard
+            assertEquals(LocalTime.of(19, 0), byLeaving.timer.time, "leaving it makes it 19:00")
+            assertNull(byLeaving.where("1.14.10"), "and the words are back")
         } finally {
-            r.scene.close()
+            byTick.scene.close()
+            byLeaving.scene.close()
         }
     }
 
-    @Test fun clickingIntoAWholeTimeAndTypingStartsANewOneNotATackedOnOne() {
+    @Test fun escPutsBackTheTimeThereWas() {
         val r = rig(open = true)
         try {
-            r.openPicker()
             r.openTime()
-            r.clickGroup("1.14.10")
-            r.typeBurst("1730")
-            assertEquals(LocalTime.of(17, 30), r.timer.time)
-            r.clickGroup("1.14.10")
-            r.typeBurst("0615")
-            assertEquals(LocalTime.of(6, 15), r.timer.time, "again over the whole time that is in the box")
+            r.type("2215")
+            assertEquals(LocalTime.of(22, 15), r.timer.time, "used as it was typed")
+            r.press(java.awt.event.KeyEvent.VK_ESCAPE)
+            assertEquals(LocalTime.of(8, 30), r.timer.time, "Esc: the time there was")
+            assertNull(r.where("1.14.10"), "and the words are back")
         } finally {
             r.scene.close()
         }
@@ -799,9 +867,7 @@ class DayOffCardUiTest {
     @Test fun anImpossibleTimeIsNotUsed() {
         val r = rig(open = true)
         try {
-            r.openPicker()
             r.openTime()
-            r.clickGroup("1.14.10")
             r.type("1275")
             assertEquals(LocalTime.of(8, 30), r.timer.time, "12:75 is no time of day")
             r.type("1")
@@ -812,10 +878,9 @@ class DayOffCardUiTest {
         }
     }
 
-    @Test fun anImpossibleTimeMakesTheBoxRedAndAGoodOneDoesNot() {
+    @Test fun anImpossibleTimeIsWrittenInRedAndAGoodOneIsNot() {
         val r = rig(open = true)
         try {
-            r.openPicker()
             r.openTime()
             val box = r.where("1.14.10")!!
             fun reds(): Int {
@@ -824,154 +889,14 @@ class DayOffCardUiTest {
                 for (y in box.top.toInt() until box.bottom.toInt()) for (x in box.left.toInt() until box.right.toInt()) {
                     val c = bitmap.getColor(x, y)
                     val red = (c shr 16) and 0xFF; val green = (c shr 8) and 0xFF; val blue = c and 0xFF
-                    if (red > 200 && red - green > 30 && red - blue > 30) count++ // Material3 error colour: a pale red (F2B8B5)
+                    if (red > 180 && red - green > 60 && red - blue > 60) count++
                 }
                 return count
             }
-            r.clickGroup("1.14.10")
             r.typeBurst("1830")
             assertEquals(0, reds(), "18:30 is a time: no red")
             r.typeBurst("1275")
-            assertTrue(reds() > 20, "12:75 is not a time: the box is outlined in red (${reds()} red pixels)")
-        } finally {
-            r.scene.close()
-        }
-    }
-
-    @Test fun theTimeBoxHasNoGreenNeonRoundItAndItsTextIsHalfTheSizeItWas() {
-        val r = rig(open = true)
-        try {
-            r.openPicker()
-            r.openTime()
-            r.pointerAway()
-            val box = r.where("1.14.10")!!
-            val picture = r.settle().toBitmap()
-            // The halo and the tube were the countdown's green; look in the band round the box where they were (the pad key to its right comes later, and the hint above is further off).
-            val around = Rect(box.left - 14f, box.top - 10f, box.right + 14f, box.bottom + 8f)
-            var green = 0
-            for (y in around.top.toInt() until around.bottom.toInt()) for (x in around.left.toInt() until around.right.toInt()) {
-                val c = picture.getColor(x, y)
-                val red = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val blue = c and 0xFF
-                if (g - red > 14 && g > 45 && g - blue > -10) green++
-            }
-            assertEquals(0, green, "no green neon round the time box any more ($green greenish pixels)")
-            assertTrue(box.height < 26f, "the digits are about half the size (the box's line is ${box.height} dp high; it was 40)")
-            assertEquals(17, com.example.a2desktop.ui.TIME_BOX_TEXT_SP, "17 sp, half of the 34 it was")
-            r.shot("dayoff_card_time_box_small")
-        } finally {
-            r.scene.close()
-        }
-    }
-
-    @Test fun theTimeBoxShowsTheTimeItCountsTo() {
-        val early = rig(open = true)
-        val late = rig(open = true, timer = DayOffTimerStore(null).also { it.changeTime(LocalTime.of(19, 45)) })
-        try {
-            early.openTime(); late.openTime()
-            early.pointerAway(); late.pointerAway()
-            assertTrue(early.settle().toBitmap().pixelsDiffer(late.settle().toBitmap(), early.where("1.14.10")!!), "the box says 08:30 or 19:45")
-        } finally {
-            early.scene.close()
-            late.scene.close()
-        }
-    }
-
-    // ---- the number pad ----
-
-    @Test fun theKeypadButtonDropsAnATMStyleNumberPadDownUnderTheTimeBoxAndPutsItAwayAgain() {
-        val r = rig(open = true)
-        try {
-            r.openPicker()
-            r.openTime()
-            val box = r.where("1.14.10")!!
-            r.clickGroup("1.14.11")
-            val pad = assertNotNull(r.where("1.14.12"), "the number pad (PC1.14.12)")
-            assertTrue(box.bottom <= pad.top, "under the time box")
-            // 7 8 9 on top, 4 5 6, 1 2 3, then back, 0 and OK — like a cash machine or a calculator.
-            fun key(id: String) = assertNotNull(r.where("1.14.12.$id"), "key $id (PC1.14.12.$id)")
-            val rows = listOf(listOf("7", "8", "9"), listOf("4", "5", "6"), listOf("1", "2", "3"), listOf("10", "0", "11"))
-            rows.forEach { row ->
-                val keys = row.map(::key)
-                keys.zipWithNext().forEach { (a, b) -> assertTrue(a.right <= b.left + 1f, "left to right: ${row.joinToString(" ")}") }
-                keys.forEach { assertEquals(keys.first().top, it.top, 1f, "one row: ${row.joinToString(" ")}") }
-            }
-            rows.zipWithNext().forEach { (above, below) -> assertTrue(key(above[0]).bottom <= key(below[0]).top + 1f, "${above.joinToString(" ")} is above ${below.joinToString(" ")}") }
-            assertEquals(12, (0..11).count { r.where("1.14.12.$it") != null }, "twelve keys: ten digits, back and OK")
-            r.shot("dayoff_card_keypad")
-            r.clickGroup("1.14.11")
-            assertNull(r.where("1.14.12"), "put away again")
-        } finally {
-            r.scene.close()
-        }
-    }
-
-    @Test fun theKeypadButtonAndTheKeysCarryNumbersAndSignsOnlyNoWords() {
-        assertEquals("123", KEYPAD_BUTTON_LABEL, "the button has numbers on it")
-        listOf(KEYPAD_BUTTON_LABEL, KEYPAD_BACK_LABEL, KEYPAD_DONE_LABEL).forEach { label ->
-            assertTrue(label.none { it.isLetter() }, "no words on the button or the pad: '$label'")
-        }
-    }
-
-    @Test fun pressingTheKeysTypesTheTimeAndAWholeOneIsUsedAtOnce() {
-        val r = rig(open = true)
-        try {
-            r.openPicker()
-            r.openTime()
-            r.clickGroup("1.14.11")
-            listOf("1", "7", "3").forEach { r.clickGroup("1.14.12.$it") }
-            assertEquals(LocalTime.of(8, 30), r.timer.time, "1 7 3 is not a whole time yet: nothing changed")
-            r.clickGroup("1.14.12.0")
-            assertEquals(LocalTime.of(17, 30), r.timer.time, "the fourth digit makes 17:30 and it is used at once")
-            assertNull(r.timer.pickedDate, "no day picked: the time of day it counts to on the days off")
-            r.shot("dayoff_card_keypad_typed")
-        } finally {
-            r.scene.close()
-        }
-    }
-
-    @Test fun theNextDigitAfterAWholeTimeStartsANewOneAndBackTakesTheLastOneOff() {
-        val r = rig(open = true)
-        try {
-            r.openPicker()
-            r.openTime()
-            r.clickGroup("1.14.11")
-            listOf("1", "7", "3", "0").forEach { r.clickGroup("1.14.12.$it") }
-            assertEquals(LocalTime.of(17, 30), r.timer.time)
-            listOf("2", "0", "4", "5").forEach { r.clickGroup("1.14.12.$it") } // not 17:30 + digits lost: a new time
-            assertEquals(LocalTime.of(20, 45), r.timer.time)
-            r.clickGroup("1.14.12.10") // back: 20:4
-            r.clickGroup("1.14.12.11") // OK: 20:04
-            assertEquals(LocalTime.of(20, 4), r.timer.time, "back took the 5 off and OK used what was left")
-        } finally {
-            r.scene.close()
-        }
-    }
-
-    @Test fun aShortTimeOnThePadIsUsedWhenOkIsPressed() {
-        val r = rig(open = true)
-        try {
-            r.openPicker()
-            r.openTime()
-            r.clickGroup("1.14.11")
-            r.clickGroup("1.14.12.1"); r.clickGroup("1.14.12.7")
-            assertEquals(LocalTime.of(8, 30), r.timer.time, "17 alone is not a whole time yet")
-            r.clickGroup("1.14.12.11")
-            assertEquals(LocalTime.of(17, 0), r.timer.time)
-        } finally {
-            r.scene.close()
-        }
-    }
-
-    @Test fun theTimeTypedOnThePadGoesWithTheDayThatIsPicked() {
-        val r = rig(open = true)
-        try {
-            r.openPicker()
-            r.pressDay(nov(14))
-            r.openTime()
-            r.clickGroup("1.14.11")
-            listOf("0", "6", "4", "5").forEach { r.clickGroup("1.14.12.$it") }
-            assertEquals(nov(14), r.timer.pickedDate, "the date stays")
-            assertEquals(LocalTime.of(6, 45), r.timer.time)
+            assertTrue(reds() > 20, "12:75 is not a time: it is written in red (${reds()} red pixels)")
         } finally {
             r.scene.close()
         }
@@ -1009,7 +934,6 @@ class DayOffCardUiTest {
             r.openPicker()
             r.pressDay(nov(14))
             r.openTime()
-            r.clickGroup("1.14.10")
             r.type("0915")
             val again = DayOffTimerStore(file)
             assertEquals(nov(14), again.pickedDate)
@@ -1019,20 +943,37 @@ class DayOffCardUiTest {
         }
     }
 
-    @Test fun aPickedMomentThatHasPassedSaysSoOnTheCard() {
+    @Test fun aPickedMomentThatHasPassedGoesBackToAutomaticByItselfAndTheCardCountsAgain() {
+        // The real case of 2026-12-02: a date picked days before had gone by, and the card only said "That time has passed" — no hours and minutes, no 👾 on the calendar — until Automatic was pressed.
         val passed = DayOffTimerStore(null).also { it.pick(nov(10), LocalTime.of(8, 30)) }
         val r = rig(open = true, timer = passed)
         val automatic = rig(open = true)
         try {
             val bitmap = r.settle().toBitmap()
             val auto = automatic.settle().toBitmap()
-            assertTrue(bitmap.pixelsDiffer(auto, r.where("1.14.1")!!), "the card says it has passed")
+            assertNull(passed.pickedDate, "the stale pick is let go as the card opens")
+            assertFalse(bitmap.pixelsDiffer(auto, r.where("1.14.1")!!), "the card counts to the next days off, exactly as on Automatic: hours and minutes, not 'That time has passed'")
             r.pointerAway()
-            assertTrue(r.settle().toBitmap().greenPixels(r.where("1.14.9")!!) > 20, "and Pick your own date is the lit button")
-            r.shot("dayoff_card_passed")
+            assertTrue(r.settle().toBitmap().underline(r.where("1.14.8")!!) > 180, "and Automatic is the lit one")
+            r.shot("dayoff_card_passed_back_to_automatic")
         } finally {
             r.scene.close()
             automatic.scene.close()
+        }
+    }
+
+    @Test fun aPickedDateLaterOnIsKeptAndOneThatPassesWhileTheCardIsOpenIsLetGoWithin5Seconds() {
+        val timer = DayOffTimerStore(null).also { it.pick(nov(11), LocalTime.of(15, 0)) } // today at 15:00: ahead of the frozen 14:00
+        val r = rig(open = true, timer = timer)
+        try {
+            r.settle()
+            assertEquals(nov(11), timer.pickedDate, "ahead of now: kept")
+            r.clock.now = ZonedDateTime.of(2026, 11, 11, 15, 0, 1, 0, london) // the moment goes by
+            Thread.sleep(5_600) // the card looks again every 5 seconds
+            r.settle()
+            assertNull(timer.pickedDate, "it has gone by: back to Automatic")
+        } finally {
+            r.scene.close()
         }
     }
 

@@ -3,13 +3,13 @@ package com.example.a2desktop.logic
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-// The Vitality card's SCORE, where its points go, and the companion's mood trail (2026-11-30, the user, voice: "remove the percentage and add the score, keep it as a number even if it goes from 100 to 10,000, so we can understand
-// where I'm losing points and where I'm gaining them; and show the previous states of the emoji and where he can improve, slowly fading better and slowly fading worse"). Plain functions of plain values, unit-tested; nothing here draws.
+// The Vitality card's SCORE and where its points go (2026-11-30, the user, voice: "remove the percentage and add the score, keep it as a number even if it goes from 100 to 10,000, so we can understand
+// where I'm losing points and where I'm gaining them"). Plain functions of plain values, unit-tested; nothing here draws. (The row of the companion's moods on the last days and the ladder of moods, also asked for that day, were taken off the
+// card on 2026-12-07 — "that's not needed anymore" — and their functions went with them.)
 //
-//  * A day is still worth up to 100 points (see VitalityPoints.kt). The SCORE is what every recorded day has banked, added up and never rescaled — it keeps climbing with the days (a perfect day is +100), so it can reach thousands.
+//  * A day is worth up to 100 points (see VitalityPoints.kt), and the gym, meditating and stretching go on top of that (2026-12-25). The SCORE is what every recorded day has banked, added up and never rescaled — it keeps climbing with the days, so it can reach thousands.
 //    Today counts only what has really been done so far: a dose still to take, or tonight's skin care, earns nothing until it is ticked (the companion's mood and the squares still count them as coming, so he isn't sad at breakfast).
 //  * "Where the points go" lists, for a stretch of days, what earned points and what lost them — a dose missed, the evening's skin care skipped, a recurring thing late or overdue, a bad habit.
-//  * The companion's mood on each of the last days (his trail), and the ladder of moods from worst to best with what it takes to climb to the next one or to slip to the one below.
 
 /** The most days the score counts back (about three years); the squares and the rank still use only the last [VITALITY_DAYS]. */
 const val SCORE_MAX_DAYS = 1100
@@ -46,14 +46,13 @@ internal val DayVitality.earnedOptimistic: Int
 fun DayVitality.pointSharesSoFar(): List<PointShare> = sharesOf(partsSoFar())
 
 /**
- * The points the day has BANKED, 0 to 100 (null for a day with no record): what has really been earned — the vitamins taken (or forgiven), the skin care done, the recurring things settled — plus the gym, the bonus things and the
- * good habits, less the bad habits. For a day gone by it is the day's [DayVitality.score]; for today it is less until the rest is done.
+ * The points the day has BANKED (null for a day with no record): what has really been earned — the vitamins taken (or forgiven), the skin care done, the recurring things settled, the bonus things and the other good
+ * habits, less the bad habits, kept to 100 — and then the gym, meditating and stretching on top. For a day gone by it is the day's [DayVitality.score]; for today it is less until the rest is done.
  */
 fun DayVitality.bankedPoints(): Int? {
     if (!hasRecord) return null
     val shares = pointSharesSoFar()
-    val earned = if (shares.isEmpty()) 100 else shares.sumOf { it.earned }
-    return (earned + habitDelta + (if (gym) gymPoints else 0) + choreBonus + BONUS_POINTS * bonus.size).coerceIn(0, 100)
+    return total(if (shares.isEmpty()) 100 else shares.sumOf { it.earned })
 }
 
 /** The points today can still earn (a dose still to take, tonight's skin care): what [DayVitality.score] counts as coming, less what is banked. 0 for a day gone by. */
@@ -102,7 +101,29 @@ fun periodScore(record: List<DayVitality>, period: VitalityPeriod): PeriodScore 
     )
 }
 
-/** What a day's cell in the Calendar says (2026-11-30): [plus] the points the day has banked (out of 100) and [minus] the points it is short of 100 — what was missed or taken off; what today can still earn is not counted as short. */
+// ---- the score as a line ----
+
+/**
+ * The score drawn as a line (2026-12-14): [earned] is the green one, [takenOff] the red one that goes back from its end (what bad habits cost), [total] where that leaves it, and [possible] the line's full length.
+ * The total is the green less the red, never below 0.
+ */
+data class ScoreLine(val earned: Int, val takenOff: Int, val total: Int, val possible: Int)
+
+/** One day's line (null for a day with no record). The red is all that the day's bad habits cost, so it shows even on a day that had less than that to lose; what went over the day's 100 is left out of the green, except what goes on top of it. */
+fun DayVitality.scoreLine(): ScoreLine? = bankedPoints()?.let { banked ->
+    val shares = pointSharesSoFar().let { s -> if (s.isEmpty()) DAY_POINTS else s.sumOf { it.earned } }
+    ScoreLine((minOf(shares + within, DAY_POINTS + habitCost) + onTop).coerceAtLeast(0), habitCost, banked, DAY_POINTS)
+}
+
+/** A stretch of days: the days' totals and their green added up; the red is what really came off, so that the green less the red is those totals. */
+fun scoreLineOver(days: List<DayVitality>): ScoreLine {
+    val lines = days.mapNotNull { it.scoreLine() }
+    val earned = lines.sumOf { it.earned }
+    val total = lines.sumOf { it.total }
+    return ScoreLine(earned, earned - total, total, lines.size * DAY_POINTS)
+}
+
+/** What a day's cell in the Calendar says (2026-11-30): [plus] the points the day has banked and [minus] the points it is short of 100 — what was missed or taken off; what today can still earn is not counted as short. */
 data class CellPoints(val plus: Int, val minus: Int)
 
 /** The cell's points for the day (null for a day with no record, or one still to come). */
@@ -169,6 +190,7 @@ internal fun DayVitality.choreSharesSoFar(): List<Pair<Int, Int>> {
 /**
  * Where one day's points went (nothing for a day with no record). The vitamins' share is split between the doses by what each is worth, the skin care and each recurring thing take theirs, then the gym, the bonus things and
  * the good habits add and the bad habits take off — and where the day hit the top (100) or the bottom (0) the extras or the costs are cut back, so that the gained points less the bad habits' costs are exactly [bankedPoints].
+ * The gym, meditating and stretching go on top of the 100, so they are never cut.
  */
 fun DayVitality.pointMoves(): PointMoves {
     if (!hasRecord) return NO_MOVES
@@ -203,11 +225,18 @@ fun DayVitality.pointMoves(): PointMoves {
         if (possible - earned > 0) lost += PointMove(MoveKind.CHORE, chores[i].name, possible - earned)
     }
 
-    // What goes on top of the day's 100 and what comes off it: the good habits, the gym and the bonus things; the bad habits. The day is kept between 0 and 100, so any excess is taken back off the extras (the last first)
-    // and any shortfall off the costs.
+    // What is earned within the day's 100 and what comes off it: the other good habits and the bonus things; the bad habits. The 100 is a ceiling, so any excess is taken back off these extras (the last first), and the day
+    // is never below 0, so any shortfall comes off the costs. The gym, meditating and stretching go on top and are never cut.
     val extras = mutableListOf<PointMove>()
-    goodHabits.forEach { name -> (habitPoints[name] ?: 0).takeIf { it > 0 }?.let { extras += PointMove(MoveKind.GOOD_HABIT, name, it) } }
-    if (gym) extras += PointMove(MoveKind.GYM, "⚡ Gym", gymPoints)
+    val above = mutableListOf<PointMove>()
+    goodHabits.forEach { name ->
+        val points = (habitPoints[name] ?: 0).takeIf { it > 0 } ?: return@forEach
+        when {
+            !countsOnTop(name) -> extras += PointMove(MoveKind.GOOD_HABIT, name, points)
+            !(gym && isGymHabit(name)) -> above += PointMove(MoveKind.GOOD_HABIT, name, points)
+        }
+    }
+    if (gym) above += PointMove(MoveKind.GYM, "⚡ Gym", gymPoints)
     if (choreBonus > 0) extras += PointMove(MoveKind.CHORE, "Repeating things done", choreBonus)
     bonus.forEach { extras += PointMove(MoveKind.BONUS, it, BONUS_POINTS) }
     val costs = badHabits.map { name -> PointMove(MoveKind.BAD_HABIT, name, (-(habitPoints[name] ?: -BAD_HABIT_DAMAGE)).coerceAtLeast(0)) }.filter { it.points > 0 }.toMutableList()
@@ -219,13 +248,13 @@ fun DayVitality.pointMoves(): PointMoves {
         extras[i] = extras[i].copy(points = extras[i].points - cut)
         overflow -= cut
     }
-    var shortfall = (-raw).coerceAtLeast(0)
+    var shortfall = (-(raw + above.sumOf { it.points })).coerceAtLeast(0)
     for (i in costs.indices.reversed()) {
         val cut = minOf(costs[i].points, shortfall)
         costs[i] = costs[i].copy(points = costs[i].points - cut)
         shortfall -= cut
     }
-    gained += extras.filter { it.points > 0 }
+    gained += (extras + above).filter { it.points > 0 }
     lost += costs.filter { it.points > 0 }
     return PointMoves(gained, lost, toEarn)
 }
@@ -246,47 +275,4 @@ fun pointMovesOver(days: List<DayVitality>): PointMoves {
             .map { (key, moves) -> PointMove(key.first, key.second, moves.sumOf { it.points }, moves.sumOf { it.times }) }
             .sortedWith(compareByDescending<PointMove> { it.points }.thenBy { it.label })
     return PointMoves(sum { it.gained }, sum { it.lost }, sum { it.toEarn })
-}
-
-// ---- the companion's trail and ladder ----
-
-/** How many of the latest days the companion's trail shows. */
-const val MOOD_TRAIL_DAYS = 7
-
-/** How the companion was on [date]: the mood for the average score of the (up to) 7 scored days ending then — null when none of them has a score (he was asleep). */
-data class MoodDay(val date: LocalDate, val band: VitalityBand?)
-
-/** The companion's mood on each of the last [count] days of [days], oldest first — the last one is the mood he has now. */
-fun moodTrail(days: List<DayVitality>, count: Int = MOOD_TRAIL_DAYS): List<MoodDay> =
-    days.indices.toList().takeLast(count).map { i -> MoodDay(days[i].date, vitalityScore(days.subList(0, i + 1))?.let { VitalityBand.of(it) }) }
-
-/** One rung of the ladder of moods: [band], and how far it is from the one he is on — positive for a better mood, negative for a worse one, 0 for his own. */
-data class MoodStep(val band: VitalityBand, val offset: Int)
-
-/** The moods from the worst to the best, each with its distance from [now] (all 0 when he is asleep). */
-fun moodLadder(now: VitalityBand?): List<MoodStep> = VitalityBand.entries.reversed().map { MoodStep(it, if (now == null) 0 else now.ordinal - it.ordinal) }
-
-/** How strongly a rung is drawn: his own in full, the neighbours fading with the distance, better or worse alike (and every rung faintly when he is asleep). */
-fun ladderAlpha(offset: Int, asleep: Boolean = false): Float = if (asleep) 0.25f else when (kotlin.math.abs(offset)) {
-    0 -> 1f
-    1 -> 0.62f
-    2 -> 0.40f
-    3 -> 0.26f
-    else -> 0.16f
-}
-
-/** How strongly a day of the trail is drawn: today in full, each day before it a little fainter ([index] 0 is the oldest of [count]). */
-fun trailAlpha(index: Int, count: Int): Float = if (count <= 1) 1f else 0.30f + 0.70f * (index + 1).toFloat() / count
-
-/** What the average would have to do to climb to the next mood or slip to the one below ([better] and [worse] are null at the top or the bottom, or when he is asleep). */
-data class MoodHints(val better: String?, val worse: String?)
-
-fun moodHints(average: Int?, band: VitalityBand?): MoodHints {
-    if (average == null || band == null) return MoodHints(null, null)
-    val up = VitalityBand.entries.getOrNull(band.ordinal - 1)
-    val down = VitalityBand.entries.getOrNull(band.ordinal + 1)
-    return MoodHints(
-        better = up?.let { "${it.emoji} ${it.label} from an average of ${it.min} a day — ${it.min - average} more a day to get there" },
-        worse = down?.let { "${it.emoji} ${it.label} under ${band.min} a day — you are ${average - band.min + 1} above that" },
-    )
 }

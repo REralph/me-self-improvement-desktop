@@ -1,6 +1,7 @@
 package com.example.a2desktop.logic
 
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -32,8 +33,11 @@ fun timesBefore(date: LocalDate, done: Collection<LocalDate>): Int {
 /** [points] (positive for something good, negative for something bad) made bigger for [timesBefore] earlier repeats in the week: x1, x2, x3 ... as far as [consistencyCap] allows, the sign kept. */
 fun escalated(points: Int, timesBefore: Int): Int = if (points == 0) 0 else points * consistencyMultiplier(timesBefore, consistencyCap(points))
 
-/** One habit as the points need it: its id, the name the card writes it by ("🍬 Sweets") and its usual points (negative for a bad habit, 0 when it isn't scored). */
-data class ScoredHabit(val id: Long, val label: String, val usual: Int)
+/** One habit as the points need it: its id, the name the card writes it by ("🍬 Sweets") and its usual points (negative for a bad habit, 0 when it isn't scored); [breakDays] is the break a minus habit has (0: none). */
+data class ScoredHabit(val id: Long, val label: String, val usual: Int, val breakDays: Int = 0)
+
+/** What is drawn of a habit's [label] ("emoji name"): the emoji alone (2026-12-24: "I do not want to see the text anywhere because it's kind of a giveaway"). */
+fun habitFace(label: String): String = label.substringBefore(' ')
 
 /**
  * What each habit logged on each of the last [windowDays] days was worth that day: its usual points made bigger by how many times it was already logged in the week before ([recorded] are the days each habit
@@ -45,14 +49,57 @@ fun habitPointsByDay(habits: List<ScoredHabit>, recorded: Map<Long, Collection<L
     habits.filter { it.usual != 0 }.forEach { habit ->
         val days = recorded[habit.id].orEmpty()
         days.filter { !it.isBefore(from) && !it.isAfter(today) }.forEach { day ->
-            out.getOrPut(day) { linkedMapOf() }[habit.label] = escalated(habit.usual, timesBefore(day, days))
+            out.getOrPut(day) { linkedMapOf() }[habit.label] = habitPointsOn(habit, day, days)
         }
     }
     return out
 }
 
-/** What a habit would be worth if it were logged on [date]: the same figure the day's record uses, so the button and the score agree. */
-fun habitPointsOn(habit: ScoredHabit, date: LocalDate, recorded: Collection<LocalDate>): Int = escalated(habit.usual, timesBefore(date, recorded))
+/** What a habit would be worth if it were logged on [date] — nothing when its break was kept — the same figure the day's record uses, so the button and the score agree. */
+fun habitPointsOn(habit: ScoredHabit, date: LocalDate, recorded: Collection<LocalDate>): Int =
+    if (habit.usual < 0 && breakKept(date, recorded, habit.breakDays)) 0 else escalated(habit.usual, timesBefore(date, recorded))
+
+// ---- breaks (2026-12-25: "I'm taking a 3-month gap … if I'm not able to achieve that date there will be some minus points … when I reach the amount of days till I wait, it should go on 0 points") ----
+
+/** The lengths a break can be given on the Record, in days, with their words; 0 = no break. */
+val BREAK_CHOICES: List<Pair<Int, String>> = listOf(0 to "No break", 7 to "1 week", 14 to "2 weeks", 30 to "1 month", 60 to "2 months", 90 to "3 months", 180 to "6 months", 365 to "1 year")
+
+/** Alcohol is always a minus, "no matter when": it can't be given a break. */
+fun isAlcohol(name: String): Boolean = habitMatches(name, listOf("alcohol", "drink", "beer", "wine", "booze"))
+
+/** The days of break the habit called [name] has: what was chosen for it ([chosen], by habit id), else its usual break; 0 = none. */
+fun breakDaysOf(id: Long, name: String, chosen: Map<Long, Int>): Int = if (isAlcohol(name)) 0 else chosen[id] ?: defaultBreakDays(name)
+
+/** Whether a habit called [name], worth [usual], can be given a break: a minus one that isn't alcohol. */
+fun canBreak(name: String, usual: Int): Boolean = usual < 0 && !isAlcohol(name)
+
+/** The small mark under such a habit on the Record: "⏳" (no break set), "⏳ 84d" (days to go) or "⏳ ✓" (the break is kept). */
+fun breakTag(breakDays: Int, left: Int): String = when {
+    breakDays <= 0 -> "⏳"
+    left > 0 -> "⏳ ${left}d"
+    else -> "⏳ ✓"
+}
+
+/** Whether doing it on [date] comes after a break of [breakDays] days: the time before it was that long ago or more (or there was none). */
+fun breakKept(date: LocalDate, done: Collection<LocalDate>, breakDays: Int): Boolean {
+    if (breakDays <= 0) return false
+    val before = done.filter { it.isBefore(date) }.maxOrNull() ?: return true
+    return ChronoUnit.DAYS.between(before, date) >= breakDays
+}
+
+/** The days still to go from [today] before a break of [breakDays] days since the last time ([done]) is over; 0 once it is. */
+fun breakLeft(today: LocalDate, done: Collection<LocalDate>, breakDays: Int): Int {
+    val last = done.filter { !it.isAfter(today) }.maxOrNull() ?: return 0
+    return (breakDays - ChronoUnit.DAYS.between(last, today)).coerceAtLeast(0).toInt()
+}
+
+// ---- on top of the day's 100 (2026-12-25: the gym, meditating and stretching "goes above 100", because not every day has them) ----
+
+/** Whether a habit called [name] (or a label, "emoji name") goes on top of the day's 100. */
+fun countsOnTop(name: String): Boolean = habitMatches(name, listOf("gym", "workout", "exercis", "meditat", "stretch", "yoga"))
+
+/** Whether it is the gym habit, which a saved workout counts already. */
+fun isGymHabit(name: String): Boolean = habitMatches(name, listOf("gym", "workout"))
 
 /** What a gym day is worth on [date], by how many gym days there were in the week before: [GYM_POWER_UP] to start, then twice, three times that. */
 fun gymPointsOn(date: LocalDate, trained: Collection<LocalDate>): Int = escalated(GYM_POWER_UP, timesBefore(date, trained))

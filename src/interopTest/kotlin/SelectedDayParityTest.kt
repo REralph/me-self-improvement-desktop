@@ -72,13 +72,13 @@ class SelectedDayParityTest {
     // ---- the phone's cell, drawn at its own size ----
 
     @Composable
-    private fun PhoneCell(day: Int, selected: Boolean) {
+    private fun PhoneCell(day: Int, selected: Boolean, fade: Float = 1f, neon: Float = 0f, habits: Boolean = true) {
         Box(
             Modifier.padding(1.5.dp).width(53.dp).height(46.dp)
-                .selectedDay(selected, corner = 8.dp, gap = 3.dp)
+                .selectedDay(selected, corner = 8.dp, gap = 3.dp, fade = fade, neon = neon)
                 .clip(RoundedCornerShape(8.dp))
                 .background(if (selected) Color.White.copy(alpha = SELECT_FILL_ALPHA) else Color.Transparent)
-                .habitNeon(listOf(Color(0xFFFDD835)), corner = 8.dp),
+                .habitNeon(if (habits) listOf(Color(0xFFFDD835)) else emptyList(), corner = 8.dp),
         ) {
             DayCellBody(day = day, isToday = false, work = CellWork(start = "08:00", end = "16:30"), emojis = listOf(DayEmoji("🧴", false)))
         }
@@ -145,5 +145,40 @@ class SelectedDayParityTest {
         val risen = topOfBox(midX)
         val reachPx = selectReachDp(3f) * scale
         assertTrue(risen >= 0 && top - risen >= 0.5f && top - risen <= reachPx + 2f, "the top of the box is a little above its place ($risen px against ${top} px; the most it may reach is ${reachPx} px)")
+    }
+
+    @Test fun thePickedPhoneCellHasAWhiteNeonGlowRoundItsInsideThatTodayHasNot() {
+        // 2026-12-16: "highlighted with a white neon glow to it, so I know which has been selected". Today (11) keeps 65% of its light while 12 is picked.
+        val before = System.getProperty("a2desktop.select")
+        System.setProperty("a2desktop.select", "on")
+        try {
+            val scale = 4f
+            val scene = ImageComposeScene(width = (3 * 58 * scale).toInt() + 40, height = (70 * scale).toInt(), density = Density(scale)) {
+                A2Theme {
+                    Box(Modifier.fillMaxSize().background(Color.Black)) {
+                        Row(Modifier.fillMaxWidth().padding(10.dp)) {
+                            PhoneCell(11, selected = true, fade = 0.65f, habits = false) // no habit lines: the sides are read for the glow alone
+                            PhoneCell(12, selected = true, neon = 1f, habits = false)
+                            PhoneCell(13, selected = false, habits = false)
+                        }
+                    }
+                }
+            }
+            val picture = try {
+                for (i in 0..10) scene.render(i * 50_000_000L).close()
+                scene.render(600_000_000L).let { image -> Bitmap.makeFromImage(image).also { image.close() } }
+            } finally {
+                scene.close()
+            }
+            File("build/test-shots").also { it.mkdirs() }.resolve("phone_picked_day_neon.png").writeBytes(org.jetbrains.skia.Image.makeFromBitmap(picture).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            // Just inside each cell's right-hand side, half way down (the cells are 56 dp apart: 53 wide, 1.5 dp of padding each side).
+            fun side(index: Int) = picture.bright(((10f + 56f * index + 1.5f + 53f - 2f) * scale).toInt(), ((11.5f + 23f) * scale).toInt())
+            assertTrue(side(1) > side(0) + 60 && side(1) > side(2) + 100, "the picked day glows round its inside (${side(1)}), today less (${side(0)}), a plain day not at all (${side(2)})")
+            // Nothing spills into the space between the cells.
+            val between = picture.bright(((10f + 56f * 2) * scale).toInt(), ((11.5f + 23f) * scale).toInt()) // half way between the picked cell and the plain one
+            assertTrue(between <= 20, "no glow in the space between the cells ($between)")
+        } finally {
+            if (before == null) System.clearProperty("a2desktop.select") else System.setProperty("a2desktop.select", before)
+        }
     }
 }

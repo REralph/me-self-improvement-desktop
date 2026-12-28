@@ -56,6 +56,10 @@ internal data class VitalityFile(
     val habitPoints: Map<Long, Int> = emptyMap(),
     /** Which stretch the score is read over ([com.example.a2desktop.logic.VitalityPeriod] by name); absent in older files, where it is the week. */
     val period: String? = null,
+    /** The rotation's limits the user changed, by kind: how many days of its month each may be done. A kind that isn't here has its usual limit. */
+    val rotationLimits: Map<String, Int> = emptyMap(),
+    /** The breaks chosen on this PC for habits, by habit id, in days (0: none). */
+    val breaks: Map<Long, Int> = emptyMap(),
 )
 
 /**
@@ -98,6 +102,32 @@ class VitalityStore(private val file: File? = null) {
         save()
     }
 
+    /** The rotation's limits the user changed (see [com.example.a2desktop.logic.limitOf]): only what differs from the usual is kept. */
+    var rotationLimits: Map<String, Int> by mutableStateOf(saved?.rotationLimits ?: emptyMap())
+        private set
+
+    /** Lets [kind] be done on [value] days of its month (0 to a whole month); the usual number takes the choice back. */
+    @Synchronized
+    fun setRotationLimit(kind: com.example.a2desktop.logic.RotationKind, value: Int) {
+        val v = value.coerceIn(0, 31)
+        rotationLimits = if (v == kind.defaultLimit) rotationLimits - kind.id else rotationLimits + (kind.id to v)
+        save()
+    }
+
+    /** The breaks chosen on this PC for habits, by habit id, in days (0: none); the phone keeps its own, which wins (see [breaksWith]). */
+    var breaks: Map<Long, Int> by mutableStateOf(saved?.breaks ?: emptyMap())
+        private set
+
+    /** Gives the habit [habitId] a break of [days] days (0: none) and keeps it. */
+    @Synchronized
+    fun setBreak(habitId: Long, days: Int) {
+        breaks = breaks + (habitId to days.coerceIn(0, 3650))
+        save()
+    }
+
+    /** The breaks in force: this PC's choices, with the phone's [phone] over them. */
+    fun breaksWith(phone: Map<Long, Int>): Map<Long, Int> = breaks + phone
+
     /** The points the user gave to supplements, by name (see [com.example.a2desktop.logic.dosePointsOf]): only what differs from the usual is kept. */
     var points: Map<String, Int> by mutableStateOf(saved?.points ?: emptyMap())
         private set
@@ -106,7 +136,8 @@ class VitalityStore(private val file: File? = null) {
     @Synchronized
     fun setPoints(name: String, value: Int) {
         val v = value.coerceIn(0, com.example.a2desktop.logic.MAX_DOSE_POINTS)
-        points = if (v == (com.example.a2desktop.logic.DEFAULT_DOSE_POINTS[name] ?: com.example.a2desktop.logic.FALLBACK_DOSE_POINTS)) points - name else points + (name to v)
+        val others = points - listOfNotNull(name, com.example.a2desktop.logic.RENAMED_DOSES[name]) // a value under the old name goes too
+        points = if (v == (com.example.a2desktop.logic.DEFAULT_DOSE_POINTS[name] ?: com.example.a2desktop.logic.FALLBACK_DOSE_POINTS)) others else others + (name to v)
         save()
     }
 
@@ -205,12 +236,13 @@ class VitalityStore(private val file: File? = null) {
         save()
     }
 
-    /** The size of the points the user gave each habit, by habit id (a habit that isn't here has its usual: [com.example.a2desktop.logic.BAD_HABIT_DAMAGE] if bad, nothing if good). */
+    /** The size of the points the user gave each habit, by habit id (a habit that isn't here has its usual: [com.example.a2desktop.logic.BAD_HABIT_DAMAGE] if bad, else what its name says, [com.example.a2desktop.logic.defaultGoodPoints]). */
     var habitMagnitudes: Map<Long, Int> by mutableStateOf(saved?.habitPoints ?: emptyMap())
         private set
 
     /** What [habit] is worth when it is logged: negative for a bad habit (what it costs), positive for a good one (what it earns), 0 when it isn't scored. */
-    fun habitPoints(habit: Habit, habits: List<Habit>): Int = com.example.a2desktop.logic.habitPointsOf(isBad(habit, habits), habitMagnitudes[habit.id])
+    fun habitPoints(habit: Habit, habits: List<Habit>): Int =
+        com.example.a2desktop.logic.habitPointsOf(isBad(habit, habits), habitMagnitudes[habit.id], com.example.a2desktop.logic.defaultGoodPoints(habit))
 
     /**
      * Gives [habit] [signed] points: negative makes it a bad habit that costs that many, positive a good one that earns that many, 0 leaves it not scored. The number is kept within
@@ -225,7 +257,7 @@ class VitalityStore(private val file: File? = null) {
             val ids = badIds(habits)
             chosen = if (bad) ids + habit.id else ids - habit.id
         }
-        val usual = if (bad) com.example.a2desktop.logic.BAD_HABIT_DAMAGE else 0
+        val usual = if (bad) com.example.a2desktop.logic.BAD_HABIT_DAMAGE else com.example.a2desktop.logic.defaultGoodPoints(habit)
         habitMagnitudes = if (kotlin.math.abs(v) == usual) habitMagnitudes - habit.id else habitMagnitudes + (habit.id to kotlin.math.abs(v))
         save()
     }
@@ -244,7 +276,7 @@ class VitalityStore(private val file: File? = null) {
         runCatching {
             f.parentFile?.mkdirs()
             val temp = File(f.parentFile, f.name + ".tmp")
-            temp.writeText(json.encodeToString(VitalityFile(chosen?.sorted(), collapsed, level.name, bonus, bonusSeeded, points, habitMagnitudes, period.name)))
+            temp.writeText(json.encodeToString(VitalityFile(chosen?.sorted(), collapsed, level.name, bonus, bonusSeeded, points, habitMagnitudes, period.name, rotationLimits, breaks)))
             Files.move(temp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }.onFailure { CrashLog.record("Couldn't save the vitality settings (vitality.json)", it) }
     }

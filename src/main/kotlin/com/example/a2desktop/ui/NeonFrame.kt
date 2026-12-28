@@ -107,30 +107,32 @@ internal val NeonConnected = Color(0xFF39FF14)
 
 /**
  * A line of white neon along the bottom edge of what it is on (the Reference mode button when it is on, 2026-11-26): a short bright core with a soft glow round it, spilling a little below. Drawn behind the
- * content, outside any clip. With [enabled] false it does nothing.
+ * content, outside any clip. With [enabled] false it does nothing. [thickness] scales the tube and the glow round it (2026-12-21: the 👾 card's words wear a slimmer line, see NeonWordButton).
  */
-internal fun Modifier.neonUnderline(enabled: Boolean = true, color: Color = Color.White): Modifier = if (!enabled) this else drawBehind {
+internal fun Modifier.neonUnderline(enabled: Boolean = true, color: Color = Color.White, strength: () -> Float = { 1f }, thickness: Float = 1f): Modifier = if (!enabled) this else drawBehind {
+    val lit = strength()
+    if (lit <= 0.01f) return@drawBehind
     val reach = 12.dp.toPx()
     val inset = size.width * 0.14f
     val y = size.height - 1.dp.toPx()
     drawIntoCanvas { canvas ->
-        canvas.saveLayer(Rect(-reach, -reach, size.width + reach, size.height + reach), androidx.compose.ui.graphics.Paint().apply { alpha = 0.9f })
+        canvas.saveLayer(Rect(-reach, -reach, size.width + reach, size.height + reach), androidx.compose.ui.graphics.Paint().apply { alpha = 0.9f * lit })
         // The haze: wide and blurred, then a tighter bright one.
         listOf(Triple(7.dp, 6.dp, 0.55f), Triple(3.dp, 2.5.dp, 0.85f)).forEach { (width, spread, strength) ->
             Paint().use { paint ->
                 paint.isAntiAlias = true
                 paint.mode = PaintMode.STROKE
-                paint.strokeWidth = width.toPx()
+                paint.strokeWidth = width.toPx() * thickness
                 paint.strokeCap = org.jetbrains.skia.PaintStrokeCap.ROUND
                 paint.color = color.copy(alpha = strength).toArgb()
-                paint.maskFilter = MaskFilter.makeBlur(FilterBlurMode.NORMAL, spread.toPx())
+                paint.maskFilter = MaskFilter.makeBlur(FilterBlurMode.NORMAL, spread.toPx() * thickness)
                 canvas.nativeCanvas.drawLine(inset, y, size.width - inset, y, paint)
             }
         }
         canvas.restore()
     }
     // The tube: a crisp line with a hotter middle.
-    drawLine(color.copy(alpha = 0.95f), Offset(inset, y), Offset(size.width - inset, y), strokeWidth = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    drawLine(color.copy(alpha = 0.95f * lit), Offset(inset, y), Offset(size.width - inset, y), strokeWidth = 2.dp.toPx() * thickness, cap = androidx.compose.ui.graphics.StrokeCap.Round)
 }
 
 /**
@@ -176,7 +178,7 @@ internal fun habitLineStops(colors: List<Color>): List<Pair<Float, Color>> {
  * A day's habits as neon (2026-11-27, redesigned): not a ring round the edge but two thin vertical tubes INSIDE the cell, one near its left edge and one near its right, in the colour of the habit(s) done that
  * day — green habit, green lines. With several habits each line is shared out equally, top to bottom, between their colours (see [habitLineStops]). A crisp tube with a soft haze that glows into the cell;
  * everything is shown at [HABIT_NEON_BRIGHTNESS]. They stop short of the rounded corners. Drawn over the content, inside the `clip` (so nothing spills into the next cell); [inset] moves them further in
- * from the edge, to keep clear of another line there (today's white frame, the selected day's border). [fade] dims them for a day outside the month. With no [colors] it does nothing.
+ * from the edge, to keep clear of another line there. [fade] dims them for a day outside the month. With no [colors] it does nothing.
  */
 internal fun Modifier.habitNeon(colors: List<Color>, corner: Dp, inset: Dp = 0.dp, fade: Float = 1f): Modifier = if (colors.isEmpty()) this else drawWithContent {
     drawContent()
@@ -221,17 +223,3 @@ internal fun Modifier.habitNeon(colors: List<Color>, corner: Dp, inset: Dp = 0.d
         drawLine(Brush.verticalGradient(*coreStops, startY = top, endY = bottom), Offset(x, top), Offset(x, bottom), strokeWidth = core, cap = StrokeCap.Round, alpha = fade)
     }
 }
-
-/**
- * Today's frame when the day has a habit: white, so it cannot be mistaken for (or lost among) the habit colours. Since 2026-11-28 it is a THIN, bright line going round the edge of the cell's border (the tube is 0.6 of the red one's
- * 3 dp, about 1.8 dp, with a 0.84 dp hot core) with a soft glow of 0.9 the usual width — before, it was a thick frame (1.8 times the red tube, a glow 1.5 times as wide) that took up a lot of the cell. Since 2026-11-28 it is also about a third less bright (tube 0.95 -> 0.62, glow 0.5 -> 0.32: "the white light brightness down, slightly a bit less").
- */
-internal val NeonTodayWhite = Color(0xFFEAF0FF)
-internal val NeonTodayWhiteCore = Color.White
-internal const val NEON_TODAY_WHITE_TUBE_BRIGHTNESS = 0.62f
-internal const val NEON_TODAY_WHITE_GLOW_BRIGHTNESS = 0.32f
-internal const val NEON_TODAY_WHITE_TUBE_THICKNESS = 0.6f
-internal const val NEON_TODAY_WHITE_GLOW_THICKNESS = 0.9f
-
-/** How far in from the cell's edge the habit lines move on a day wearing the white frame (the thin frame needs little room). The selected day has no border now (it rises with a light round it instead), so it needs none. */
-internal const val HABIT_LINE_INSET_WHITE_TODAY_DP = 2

@@ -214,7 +214,7 @@ fun senderDomain(from: String): String =
 
 /**
  * The one form every spelling of the same Gmail mailbox has in common: lower case, `googlemail.com` is `gmail.com`, and Gmail ignores dots
- * and anything after a `+` in the name — so `Robinson.8+jobs@googlemail.com` is `robinson8@gmail.com`. Other providers are only lower-cased.
+ * and anything after a `+` in the name — so `User.1+jobs@googlemail.com` is `user1@gmail.com`. Other providers are only lower-cased.
  */
 fun mailboxKey(address: String): String {
     val a = address.trim().lowercase(Locale.ROOT)

@@ -20,6 +20,13 @@ class DemoModeTest {
         assertFalse(isDemo(arrayOf("demo")))
     }
 
+    @Test fun theInstallersPracticeSwitchIsItsOwn() {
+        assertTrue(isPractice(arrayOf("--practice")))
+        assertTrue(isPractice(arrayOf("--Practice")), "case doesn't matter")
+        assertFalse(isPractice(emptyArray()), "a normal launch never closes itself")
+        assertFalse(isPractice(arrayOf("--demo")), "nor does the demo someone is trying out")
+    }
+
     @Test fun theDemoShowsTheSampleDataAndKeepsItsPairingInATemporaryFolder() {
         val scope = CoroutineScope(Job())
         val demo = DemoSetup(scope, Dispatchers.Unconfined)

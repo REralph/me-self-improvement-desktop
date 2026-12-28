@@ -101,7 +101,7 @@ class SupplementInfoTest {
         fun added(product: String?, vararg contents: CustomContent) = CustomSupplement("c1", "x", contents.toList(), listOf(Slot.MORNING), LocalDate.of(2026, 11, 16), product)
         assertEquals(infoFor(SupplementProduct.WELLMAN_ORIGINAL), infoFor(added("WELLMAN_ORIGINAL", CustomContent(Ingredient.VITAMIN_C, "Vitamin C", 60.0))), "the product's, not its first ingredient's")
         assertEquals(infoFor(Ingredient.IRON), infoFor(added(null, CustomContent(Ingredient.IRON, "Iron", 14.0))))
-        assertEquals(infoFor(Ingredient.CALCIUM), infoFor(added(null, CustomContent(null, "?", 0.0), CustomContent(Ingredient.CALCIUM, "Calcium", 500.0))), "the first ingredient Mimi knows")
+        assertEquals(infoFor(Ingredient.CALCIUM), infoFor(added(null, CustomContent(null, "?", 0.0), CustomContent(Ingredient.CALCIUM, "Calcium", 500.0))), "the first ingredient ME knows")
         assertSame(UNKNOWN_SUPPLEMENT_INFO, infoFor(added(null, CustomContent(null, "Ashwagandha", 0.0, "300 mg"))))
         assertNotEquals(UNKNOWN_SUPPLEMENT_INFO, infoFor(Ingredient.IRON))
         assertTrue(UNKNOWN_SUPPLEMENT_INFO.main.isEmpty() && UNKNOWN_SUPPLEMENT_INFO.goodToKnow.isNotEmpty())
@@ -132,7 +132,7 @@ class SupplementInfoTest {
         assertTrue(text.contains("Apple cider vinegar is acidic") && text.contains("Dilute"), "vinegar: dilute it")
         assertTrue(text.contains("Turmeric") && text.contains("liver"), "turmeric")
         assertFalse(text.contains("Cayenne") || text.contains("garlic", ignoreCase = true), "the garlic and the cayenne are their own rows now, not in the shot")
-        assertTrue(notes.last().contains("no limit for any of these"), "and that none of it is counted in the safety check")
+        assertTrue(notes.last().contains("no limit here for any of these"), "and that none of it is counted in the safety check")
         assertEquals(3, notes.size)
     }
 
@@ -144,7 +144,7 @@ class SupplementInfoTest {
         assertTrue(text.contains("Cayenne") && text.contains("reflux"), "cayenne")
         assertTrue(text.contains("garlic", ignoreCase = true) && text.contains("blood thinners"), "garlic")
         assertTrue(text.contains("a lot for an empty stomach"), "vinegar + cayenne + garlic together")
-        assertTrue(notes.last().contains("no limit for any of these"), "and that none of it is counted in the safety check")
+        assertTrue(notes.last().contains("no limit here for any of these"), "and that none of it is counted in the safety check")
         assertEquals(6, notes.size)
     }
 
@@ -156,7 +156,7 @@ class SupplementInfoTest {
         listOf(garlic, cayenne).forEach { info ->
             assertTrue(info.whatItIs.isNotBlank() && info.main.isNotEmpty() && info.goodToKnow.isNotEmpty(), "a real popup, not the unknown one")
             assertTrue(info.allText().contains("blood thinner"), "both warn about blood thinners")
-            assertTrue(info.allText().contains("no limit for"), "both say Mimi has no limit and counts nothing")
+            assertTrue(info.allText().contains("no limit here for"), "both say there is no limit here and count nothing")
             assertNotEquals(UNKNOWN_SUPPLEMENT_INFO, info)
         }
         assertTrue(garlic.allText().contains("allicin") && garlic.allText().contains("ten minutes"), "garlic: stand ten minutes so the allicin forms")

@@ -10,6 +10,7 @@ import com.example.a2desktop.logic.LOW_MIN_DAYS
 import com.example.a2desktop.logic.LOW_WINDOW_DAYS
 import com.example.a2desktop.logic.LowKind
 import com.example.a2desktop.logic.RecurringNeed
+import com.example.a2desktop.logic.VITAMIN_WEIGHT
 import com.example.a2desktop.logic.dayVitality
 import com.example.a2desktop.logic.habitEffect
 import com.example.a2desktop.logic.lowSections
@@ -45,11 +46,36 @@ class LowSpotsTest {
         val vitamins = sections(d).single { it.kind == LowKind.VITAMINS }
         val zinc = vitamins.items.single()
         assertEquals("Zinc", zinc.name)
-        assertEquals("taken 5 of 20 days (25%)", zinc.stat)
+        assertEquals("taken 5 of 20 days", zinc.stat)
         assertTrue("immune" in zinc.effect, zinc.effect)
         assertEquals("💊", vitamins.emoji)
         assertEquals("Vitamins & supplements", vitamins.title)
-        assertEquals("63% of doses taken", vitamins.stat, "25 of 40 doses: 5 zinc + 20 creatine")
+        assertEquals("31 of 50 points a day", vitamins.stat, "5 days of both doses (the whole 50) and 15 days of half of them (25): 625 over 20 days is 31.25")
+    }
+
+    // 2026-12-07 (the user, by voice: "when it comes to supplement parts, remove the percentage ... like an out-of number, a hundred per day or something, make it make sense").
+
+    @Test fun theVitaminsPartSaysItsPointsADayOutOfWhatItIsWorthAndNeverAPercentage() {
+        val d = days(20) { back -> if (back <= 5) day(back, taken = listOf("Zinc", "Creatine")) else day(back, taken = listOf("Creatine"), missed = listOf("Zinc")) }
+        val vitamins = sections(d).single { it.kind == LowKind.VITAMINS }
+        assertEquals("31 of 50 points a day", vitamins.stat)
+        assertEquals(50, VITAMIN_WEIGHT, "a day's vitamins and supplements are worth 50 of its 100")
+        assertTrue(vitamins.stat.none { it == '%' } && vitamins.items.all { item -> item.stat.none { it == '%' } }, "no percentage anywhere in the supplement part")
+        assertEquals("Vitamins & supplements", vitamins.title)
+    }
+
+    @Test fun thePointsADayCountEachDoseForWhatTheCardGaveItAndLeaveOutDosesStillToTakeToday() {
+        val points = mapOf("Zinc" to 5, "K2" to 3)
+        fun weighted(back: Int) = dayVitality(
+            today.minusDays(back.toLong()), today,
+            listOf(DoseOutcome("Zinc", DoseState.NOT_TAKEN), DoseOutcome("K2", DoseState.TAKEN)), emptyList(), false, dosePoints = points,
+        )
+        val ten = days(10, ::weighted)
+        // Only the K2 (3 of the 8 points) is taken each day: 3/8 of 50 is 18.75, said as 19 — with every dose counting the same it would have been 25.
+        assertEquals("19 of 50 points a day", sections(ten).single { it.kind == LowKind.VITAMINS }.stat)
+        // Today's zinc is still to take: an unfinished day counts as fully earned while it still can be, so it is left out of the average rather than lifting it (to 22).
+        val withToday = ten + dayVitality(today, today, listOf(DoseOutcome("Zinc", DoseState.PLANNED), DoseOutcome("K2", DoseState.TAKEN)), emptyList(), false, dosePoints = points)
+        assertEquals("19 of 50 points a day", sections(withToday).single { it.kind == LowKind.VITAMINS }.stat)
     }
 
     @Test fun aSupplementTakenOftenEnoughIsNotLowAndNothingLowMeansNoSections() {
@@ -153,7 +179,7 @@ class LowSpotsTest {
     @Test fun aBadHabitLoggedMoreThanOnceIsListedWithHowOftenAndWhatItDoes() {
         val d = days(20) { back -> day(back, taken = listOf("Zinc"), bad = if (back % 5 == 0) listOf("🍕 Takeaway") else if (back == 3) listOf("🍬 Sweets") else emptyList()) }
         val habits = sections(d).single { it.kind == LowKind.HABITS }
-        assertEquals(listOf("🍕 Takeaway"), habits.items.map { it.name }, "Sweets once is not yet listed")
+        assertEquals(listOf("🍕"), habits.items.map { it.name }, "Sweets once is not yet listed")
         assertEquals("4 times in $LOW_WINDOW_DAYS days", habits.items.single().stat)
         assertTrue("energy" in habits.items.single().effect)
     }

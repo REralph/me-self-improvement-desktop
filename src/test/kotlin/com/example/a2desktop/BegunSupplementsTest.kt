@@ -27,6 +27,7 @@ import com.example.a2desktop.logic.checkDay
 import com.example.a2desktop.logic.dosesOn
 import com.example.a2desktop.logic.infoFor
 import com.example.a2desktop.logic.planZinc
+import com.example.a2desktop.logic.supplementNote
 import com.example.a2desktop.logic.vitaminEntries
 import java.io.File
 import java.nio.file.Files
@@ -77,8 +78,8 @@ class BegunSupplementsTest {
         assertEquals(DoseState.NOT_TAKEN, stateOf(garlicDay, garlic, begun))
         assertEquals(Slot.EVENING, clove.slot)
         assertEquals(Slot.EVENING, garlic.slot)
-        assertEquals("Clove", clove.short)
-        assertEquals("Garlic", garlic.short)
+        assertEquals("Clove and black pepper", clove.short)
+        assertEquals("Chopped garlic and honey", garlic.short)
     }
 
     @Test fun aTickMakesItTakenAndANoMakesItNotTaken() {
@@ -100,6 +101,20 @@ class BegunSupplementsTest {
     @Test fun theInfoPopupsSayWhatTheyAre() {
         assertTrue("clove" in infoFor(clove).whatItIs.lowercase())
         assertTrue("garlic" in infoFor(garlic).whatItIs.lowercase())
+    }
+
+    @Test fun theCloveIsChewedWithBlackPepperAndEveryTextSaysSo() {
+        assertEquals("Clove and black pepper", clove.short, "named for both, as the garlic is named for its honey")
+        assertTrue("black pepper" in clove.label, clove.label)
+        val line = dosesOn(today, begun, trained = false).single { it.supplement == clove }
+        assertTrue("black pepper" in line.note, line.note)
+        assertEquals("1 whole clove", line.amount, "still one clove: nothing is claimed about how much pepper")
+        assertTrue(line.nutrients.isEmpty(), "and nothing goes into the safety check")
+        val info = infoFor(clove)
+        assertTrue("black pepper" in info.whatItIs, info.whatItIs)
+        assertTrue(info.goodToKnow.any { it.contains("piperine", ignoreCase = true) && "pharmacist" in it }, "the pepper's own caution: ${info.goodToKnow}")
+        assertTrue(info.goodToKnow.any { "three cloves a day" in it } && info.goodToKnow.any { "blood thinner" in it }, "the clove's cautions are all still there")
+        assertTrue(supplementNote(clove.short)?.what?.contains("black pepper") == true, "the Vitality notes say it too")
     }
 
     // ---- begun and un-begun by a command in the record ----

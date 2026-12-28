@@ -7,20 +7,17 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -150,8 +147,9 @@ private fun DrawScope.drawPhoneNeon(neon: Color, light: PhoneLight, aerial: Floa
 }
 
 /**
- * The Phone button (PC0.8 is the phone on it): only the jelly phone, filling the bar from top to bottom, lit by [light]; lit like the other buttons while the Phone page is showing. It says
- * what it shows to a screen reader ("Phone: connected").
+ * The Phone button (PC0.8 is the phone on it): only the jelly phone, filling the bar from top to bottom, lit by [light] and by nothing else — since 2026-12-01 there is no blue circle behind it while the Phone page is
+ * showing (the other buttons get one; this one doesn't: "only the green glow behind the phone, remove anything else"), and no ripple or hover shape either; the phone's own glow is the only light on it. It says
+ * what it shows to a screen reader ("Phone: connected", and whether its page is the one showing).
  */
 @Composable
 internal fun PhoneNavButton(light: PhoneLight, selected: Boolean, onClick: () -> Unit) {
@@ -159,9 +157,7 @@ internal fun PhoneNavButton(light: PhoneLight, selected: Boolean, onClick: () ->
         modifier = Modifier
             .width(PHONE_BUTTON_WIDTH_DP.dp)
             .height(PHONE_BUTTON_HEIGHT_DP.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .semantics { role = Role.Button; this.selected = selected; contentDescription = "Phone: ${light.words}" },
         contentAlignment = Alignment.Center,
     ) {

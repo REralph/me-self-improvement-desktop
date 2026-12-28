@@ -196,6 +196,7 @@ object AppLifecycle {
         if (!AppLog.enabled) return
         startedAt = System.currentTimeMillis()
         crashed = false
+        stopped = false
         val marker = markerFile
         runCatching {
             if (marker.exists()) {
@@ -225,9 +226,13 @@ object AppLifecycle {
         crashed = true
     }
 
-    /** A proper exit: written down, and the marker taken away. After a crash it is written down as that and the marker stays, so the next start says so. */
+    @Volatile private var stopped = false
+
+    /** A proper exit: written down (once), and the marker taken away. After a crash it is written down as that and the marker stays, so the next start says so. */
+    @Synchronized
     fun stop() {
-        if (!AppLog.enabled) return
+        if (!AppLog.enabled || stopped) return
+        stopped = true
         val uptime = (System.currentTimeMillis() - startedAt) / 1000
         if (crashed) {
             AppLog.warn("exit", "closed after a crash", "uptime_s" to uptime)
@@ -239,7 +244,7 @@ object AppLifecycle {
 }
 
 /**
- * Makes sure Mimi really ends once it has said it is closing. When Windows shuts down, restarts or logs off it tells every program to stop, and Mimi writes "exit clean" and should be gone a second later. On 21 Nov, 22 Nov and 30 Nov 2026
+ * Makes sure ME really ends once it has said it is closing. When Windows shuts down, restarts or logs off it tells every program to stop, and ME writes "exit clean" and should be gone a second later. On 21 Nov, 22 Nov and 30 Nov 2026
  * it was not: the program was still running a minute or two later — the log shows `freeze still not responding` lines after `exit clean`, the window's thread stuck in a Windows call while the desktop was being taken down, and Java's own
  * shutdown waiting on it — so Windows had to wait for it ("this app is preventing shutdown"), and on 30 Nov the shutdown was given up after a minute. So the shutdown hook calls [arm]: a small daemon thread that, if the program is still
  * running [GRACE_MS] later, writes down which threads it is waiting on and ends it with `Runtime.halt` (which does not wait for the other shutdown hooks or the stuck window). A normal exit is over in far less, and the thread goes with it.
@@ -259,6 +264,25 @@ object ExitGuard {
         runCatching { sink.logWithLines("WARN", "exit", "still running after the shutdown hooks, ending it", listOf("waited_s" to graceMs / 1000.0), threads()) }
         halt()
     }, "mimi-exit-guard").apply { isDaemon = true; start() }
+
+    const val CLOSE_GRACE_MS = 1_500L
+
+    /**
+     * For the close button (2026-12-14): Java was seen taking about 5 s to finish after the window was closed, frozen while it cleared up the drawing memory. The window is hidden at once; if the program is still running
+     * [graceMs] later, the exit is written down ([finish]) and it is ended. Returns its thread.
+     */
+    fun armForClose(
+        graceMs: Long = CLOSE_GRACE_MS,
+        sleep: (Long) -> Unit = Thread::sleep,
+        finish: () -> Unit = AppLifecycle::stop,
+        sink: AppLog = AppLog,
+        halt: () -> Unit = { Runtime.getRuntime().halt(0) },
+    ): Thread = Thread({
+        try { sleep(graceMs) } catch (_: InterruptedException) { return@Thread }
+        runCatching { sink.info("exit", "closing was slow, ended it", "waited_s" to graceMs / 1000.0) }
+        runCatching { finish() }
+        halt()
+    }, "mimi-close-guard").apply { isDaemon = true; start() }
 }
 
 private const val SUMMARY_FRAMES = 5

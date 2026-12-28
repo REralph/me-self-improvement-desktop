@@ -29,7 +29,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The Kindle page: its weather halves, month grid, HTML, key, and that its ticks change Mimi's data like the window's do. No network. */
+/** The Kindle page: its weather halves, month grid, HTML, key, and that its ticks change ME's data like the window's do. No network. */
 class KindlePageTest {
     private val today = LocalDate.of(2026, 11, 18)
     private val place = Place("Testville", 1.0, 2.0)

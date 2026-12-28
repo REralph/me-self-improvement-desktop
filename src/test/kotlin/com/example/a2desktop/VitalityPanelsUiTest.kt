@@ -29,7 +29,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * The Vitality card's new pieces drawn (2026-12-01): the block for the day selected on the Calendar (changes with the day), the Today / 3 days / 7 days tiles, the one "to do next" panel and the two small portraits in the
+ * The Vitality card's new pieces drawn (2026-12-01): the block for the day selected on the Calendar (changes with the day), the Today / 3 days / 7 days score lines, the one "to do next" panel and the two small portraits in the
  * corners of the companion. The card is drawn from days handed to it, so each test makes up the weeks it wants.
  */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -74,9 +74,9 @@ class VitalityPanelsUiTest {
             val a = assertNotNull(perfect.where("1.15.30"), "the selected day's block")
             val b = assertNotNull(short.where("1.15.30"))
             assertTrue(b.height > a.height + 10f, "a day that lost points says more: ${a.height} dp for a perfect day, ${b.height} dp for the one with a miss and a bad habit")
-            assertNotNull(perfect.where("1.15.30.2"), "the points the day banked")
-            assertNull(perfect.where("1.15.30.3"), "a perfect day fell short of nothing")
-            assertNotNull(short.where("1.15.30.3"), "the points the other day fell short by")
+            assertNotNull(perfect.where("1.15.30.2"), "the day's total")
+            assertNotNull(short.where("1.15.30.2"), "one total for the other day too")
+            assertNull(short.where("1.15.30.3"), "\"banked\" and \"short\" apart (.30.3) are gone since 2026-12-07")
             assertNotNull(short.where("1.15.30.1"), "and the score up to that day")
             val companion = assertNotNull(short.where("1.15.1"))
             assertTrue(b.bottom <= companion.top + 1f, "the block is above the companion: the block ends at ${b.bottom}, the companion starts at ${companion.top}")
@@ -101,13 +101,13 @@ class VitalityPanelsUiTest {
         }
     }
 
-    @Test fun fourTilesSitInARowInsideTheCardAndThereIsNoRankOrBlueDayOrSquaresAnyMore() {
+    @Test fun fourScoreLinesSitInsideTheCardAndThereIsNoRankOrBlueDayOrSquaresAnyMore() {
         val r = card(days(40))
         try {
-            val row = assertNotNull(r.where("1.15.31"))
-            val tiles = (1..4).map { assertNotNull(r.where("1.15.31.$it"), "tile $it") }
-            assertTrue(tiles.all { it.left >= row.left - 0.5f && it.right <= row.right + 0.5f })
-            assertTrue(tiles.zipWithNext().all { (a, b) -> a.right <= b.left + 0.5f && kotlin.math.abs(a.top - b.top) < 0.5f })
+            val all = assertNotNull(r.where("1.15.31"))
+            val lines = (1..4).map { assertNotNull(r.where("1.15.31.$it"), "line $it") }
+            assertTrue(lines.all { it.left >= all.left - 0.5f && it.right <= all.right + 0.5f })
+            assertTrue(lines.zipWithNext().all { (a, b) -> a.bottom <= b.top + 0.5f })
             listOf("1.15.2", "1.15.10", "1.15.11", "1.15.17", "1.15.22", "1.15.27").forEach { assertNull(r.where(it), "$it is retired: the squares, the rank, the colour tally, the in-a-row tally, the fortnight and the period chips are gone") }
         } finally {
             r.scene.close()

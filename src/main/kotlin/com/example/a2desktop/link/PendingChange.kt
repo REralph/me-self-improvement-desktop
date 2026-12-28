@@ -89,6 +89,7 @@ fun careChangeLabel(commands: List<LinkCareCommand>): String {
     val skin = commands.any { it.op.startsWith("skin.") }
     val supplements = commands.any { it.op.startsWith("vit.") }
     val what = when {
+        commands.all { it.op == LINK_OP_HABIT_BREAK } -> "Break"
         skin && supplements -> "Skin care and supplements"
         skin -> "Skin care"
         supplements -> "Supplements"

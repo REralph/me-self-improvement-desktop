@@ -8,13 +8,13 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 
 /**
- * Listens for the phone's "I'm here" (see [LinkHello]) on UDP port [LINK_HELLO_PORT] (2026-11-27). The phone sends one whenever it wakes up, joins the Wi-Fi, opens Mimi
+ * Listens for the phone's "I'm here" (see [LinkHello]) on UDP port [LINK_HELLO_PORT] (2026-11-27). The phone sends one whenever it wakes up, joins the Wi-Fi, opens ME
  * or runs its regular check-in; [onHello] is then told the address the message came from and the port of the phone's link server, and the PC asks the phone for its
  * data at once — instead of knocking on a phone that may be asleep, and long before its own schedule would have looked.
  *
  * Only a hello signed with this PC's pairing key counts ([keys] gives the derived keys, or null while there is no pairing), only from a home-network address, and a
  * message that has been heard before (the same nonce) is ignored, so a copy replayed by someone on the Wi-Fi does nothing; a source that sends a flood is cut off
- * for the rest of the second. The sender's address is never written down. If the port is already taken (a second copy of Mimi) there is simply no listening here and
+ * for the rest of the second. The sender's address is never written down. If the port is already taken (a second copy of ME) there is simply no listening here and
  * the PC finds the phone by looking, as it always did.
  */
 class HelloListener(

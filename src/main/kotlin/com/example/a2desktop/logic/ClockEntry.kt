@@ -2,8 +2,8 @@ package com.example.a2desktop.logic
 
 import java.time.LocalTime
 
-// Typing a time of day in the 👾 card's time box, from the keyboard or from its on-screen number pad. Plain functions of plain text, unit-tested. The box
-// lays the time out as the digits come ("830" -> "8:30"), so a whole time is there the moment its last digit goes in.
+// Typing a time of day straight over the 👾 card's time, from the keyboard (the on-screen number pad went on 2026-12-14). Plain functions of plain text,
+// unit-tested. The time is laid out as the digits come ("830" -> "8:30"), so a whole time is there the moment its last digit goes in.
 
 /**
  * What is typed in the time box, laid out as a time as the digits come: only digits are kept (at most four) and the colon goes in by itself — "830" becomes
@@ -36,19 +36,3 @@ fun parseClock(text: String): LocalTime? {
     }
     return if (hour in 0..23 && minute in 0..59) LocalTime.of(hour, minute) else null
 }
-
-/**
- * The number pad's rows, top to bottom, like a calculator's: 7 8 9, 4 5 6, 1 2 3 (the bottom row — back, 0, done — is drawn by the pad itself). One place, so the
- * order is easy to turn upside down (1 2 3 on top, like a phone) if that is what is wanted.
- */
-val KEYPAD_DIGIT_ROWS: List<String> = listOf("789", "456", "123")
-
-/**
- * What the time box says after [digit] is pressed on the number pad while it says [shown]. When [shown] is a whole time (08:30) that is already in use, the digit
- * starts a new time rather than being tacked on the end — pressing 1 gives "1", then 7 "17", then 3 "17:3", then 0 "17:30".
- */
-fun keypadDigit(shown: String, digit: Char): String =
-    typedClock((if (isWholeClock(shown)) "" else shown.filter { it.isDigit() }) + digit)
-
-/** What the time box says after the pad's back key: the last digit goes, "17:30" -> "17:3" -> "17" -> "1" -> "". */
-fun keypadBack(shown: String): String = typedClock(shown.filter { it.isDigit() }.dropLast(1))

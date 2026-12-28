@@ -44,8 +44,8 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 
 /**
- * The 👾 on the Calendar after 2026-11-29: its button is a chip on the Habits card (PC1.6.1, the top bar's PC0.5 is gone) with the time left in small type; the day the countdown goes to has the 👾 landed in
- * its cell with a green ring (PC1.2.2 is the 👾); the marker follows a date picked on the calendar; the pointer over a day (while the calendar is armed) shows the time left to THAT day; and the time is a
+ * The 👾 on the Calendar: its button is beside the Phone in the top bar (PC0.11; the chip on the Habits card, PC1.6.1, went on 2026-12-07); the day the countdown goes to has the 👾 landed in
+ * its cell with a purple light inside it (PC1.2.2 is the 👾); the marker follows a date picked on the calendar; the pointer over a day (while the calendar is armed) shows the time left to THAT day; and the time is a
  * small button right of "Pick your own date" (PC1.14.16) that opens the box and the number pad. Found by Reference-mode numbers.
  */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -143,30 +143,27 @@ class DayOffMarkerUiTest {
 
     private fun inside(marker: Rect, cell: Rect) = marker.center.x in cell.left..cell.right && marker.center.y in cell.top..cell.bottom
 
-    // ---- the chip on the Habits card ----
+    // ---- the 👾 button ----
 
-    @Test fun theAlienIsAChipAtTheRightOfTheHabitsCardAndTheTopBarHasNoAlienButton() {
+    @Test fun theAlienButtonIsInTheTopBarAndTheHabitsCardHasNoChip() {
         val r = rig(open = false)
         try {
-            assertNull(r.where("0.5"), "the top bar's 👾 button (PC0.5) is gone")
-            val habits = assertNotNull(r.where("1.6"), "the Habits card")
-            val chip = assertNotNull(r.where("1.6.1"), "the 👾 chip (PC1.6.1)")
-            assertTrue(chip.left > habits.center.x && chip.right <= habits.right, "at the right of the card: $chip in $habits")
-            assertTrue(chip.top >= habits.top && chip.bottom <= habits.top + 80f, "in its title row")
-            assertTrue(chip.height < 36f && chip.width < 120f, "small: ${chip.width} x ${chip.height}")
-            r.shot("dayoff_chip_on_habits")
+            assertNull(r.where("0.5"), "the first top-bar 👾 (PC0.5) stays retired")
+            assertNull(r.where("1.6.1"), "and so does the chip on the Habits card (PC1.6.1)")
+            val button = assertNotNull(r.where("0.11"), "the 👾 beside the phone (PC0.11)")
+            assertTrue(button.bottom <= 46f, "in the top bar: $button")
         } finally {
             r.scene.close()
         }
     }
 
-    @Test fun theChipShowsAndHidesTheCountdownCard() {
+    @Test fun theAlienButtonShowsAndHidesTheCountdownCard() {
         val r = rig(open = false)
         try {
             assertNull(r.where("1.14"), "no card at first")
-            r.clickGroup("1.6.1")
-            assertNotNull(r.where("1.14"), "pressing the chip shows the countdown card")
-            r.clickGroup("1.6.1")
+            r.clickGroup("0.11")
+            assertNotNull(r.where("1.14"), "pressing the 👾 shows the countdown card")
+            r.clickGroup("0.11")
             assertNull(r.where("1.14"), "and pressing it again hides it")
         } finally {
             r.scene.close()
@@ -175,24 +172,31 @@ class DayOffMarkerUiTest {
 
     // ---- the 👾 on the day ----
 
-    @Test fun theAlienLandsInTheCellOfTheNextDaysOffWithAGreenRingWhileTheCardIsShowing() {
+    @Test fun theAlienLandsInTheCellOfTheNextDaysOffWithAFaintPurpleRingRoundItWhileTheCardIsShowing() {
         val r = rig(open = true)
         try {
             val marker = assertNotNull(r.where("1.2.2"), "the 👾 on the grid (PC1.2.2)")
             val friday = r.cell(nov(13))
             assertTrue(marker.center.x in friday.left..friday.right && marker.center.y in friday.top..friday.bottom, "it is in the cell of Friday 13 November, the next days off: $marker in $friday")
-            // The cell is ringed in the countdown's green: its edge has far more green than the cell beside it (Thursday 12).
+            // 2026-12-13: not the whole box bright purple — only a very faint purple ring round it. Compare with the cell beside it (Thursday 12).
             val picture = r.bitmap()
-            // A band two pixels either side of the cell's left edge, clear of the rounded corners: the line is 1.4 dp wide and anti-aliased, and the glow spills outside it, so look for anything clearly greener than red.
-            fun greenOnEdge(cell: Rect): Int {
+            val thursday = r.cell(nov(12))
+            fun count(area: Rect, test: (Int, Int, Int) -> Boolean): Int {
                 var n = 0
-                for (y in cell.top.toInt() + 14 until cell.bottom.toInt() - 14) for (x in cell.left.toInt() - 2..cell.left.toInt() + 2) {
+                for (y in area.top.toInt() until area.bottom.toInt()) for (x in area.left.toInt() until area.right.toInt()) {
                     val c = picture.getColor(x, y)
-                    if (((c shr 8) and 0xFF) - ((c shr 16) and 0xFF) > 25 && ((c shr 8) and 0xFF) > 70) n++
+                    if (test((c shr 16) and 0xFF, (c shr 8) and 0xFF, c and 0xFF)) n++
                 }
                 return n
             }
-            assertTrue(greenOnEdge(friday) > greenOnEdge(r.cell(nov(12))) + 40, "the ring: ${greenOnEdge(friday)} green pixels on Friday's edge against ${greenOnEdge(r.cell(nov(12)))} on Thursday's")
+            val purple = { red: Int, green: Int, blue: Int -> blue > green + 18 && red > green + 6 }
+            fun edge(cell: Rect) = Rect(cell.left, cell.top + 14f, cell.left + 3f, cell.bottom - 14f)
+            val strip = (edge(friday).width * edge(friday).height).toInt()
+            assertTrue(count(edge(friday), purple) > count(edge(thursday), purple) + strip / 2, "a purple ring at its edge: ${count(edge(friday), purple)} of $strip pixels against ${count(edge(thursday), purple)} on Thursday")
+            val area = (friday.width * friday.height).toInt()
+            assertTrue(count(friday, purple) < area / 2, "and not the whole box: ${count(friday, purple)} of $area pixels")
+            val green = { red: Int, green: Int, _: Int -> green - red > 25 && green > 70 }
+            assertTrue(count(edge(friday), green) <= count(edge(thursday), green) + 5, "no green line round it: ${count(edge(friday), green)} green pixels on its edge")
             r.shot("dayoff_marker_landed")
         } finally {
             r.scene.close()
@@ -226,7 +230,7 @@ class DayOffMarkerUiTest {
         val r = rig(open = true)
         try {
             assertNotNull(r.where("1.2.2"))
-            r.clickGroup("1.14.13")
+            r.clickGroup("0.11") // the 👾 closes the card (the cross went on 2026-12-13)
             assertNull(r.where("1.2.2"), "no 👾 once the card is closed")
         } finally {
             r.scene.close()
@@ -239,9 +243,9 @@ class DayOffMarkerUiTest {
         val started = rig(open = true, timer = far())
         val opened = rig(open = false, timer = far())
         try {
-            assertNull(started.where("1.2.2"), "Mimi started with the card showing: the grid stays on November, where it opened, so Sunday 20 December is not in view")
+            assertNull(started.where("1.2.2"), "ME started with the card showing: the grid stays on November, where it opened, so Sunday 20 December is not in view")
             assertNull(opened.where("1.2.2"), "the card is away: no 👾")
-            opened.clickGroup("1.6.1")
+            opened.clickGroup("0.11")
             val grid = assertNotNull(opened.where("1.2.1"))
             val marker = assertNotNull(opened.where("1.2.2"), "the card opens and the grid scrolls to the day, so the 👾 is in view")
             assertTrue(marker.center.x in grid.left..grid.right && marker.center.y in grid.top..grid.bottom, "inside the grid: $marker in $grid")
@@ -306,21 +310,22 @@ class DayOffMarkerUiTest {
 
     // ---- the time as a small button ----
 
-    @Test fun theTimeIsASmallButtonRightOfPickYourOwnDateAndTheBoxAndPadOpenOnlyWhenItIsPressed() {
+    @Test fun theTimeIsAWordRightOfPickYourOwnDateAndPressingItTypesItWhereItStands() {
         val r = rig(open = true)
         try {
             val pick = assertNotNull(r.where("1.14.9"), "Pick your own date")
-            val time = assertNotNull(r.where("1.14.16"), "the time button (PC1.14.16)")
+            val time = assertNotNull(r.where("1.14.16"), "the time (PC1.14.16)")
             assertTrue(time.left >= pick.right, "to the right of Pick your own date: $time beside $pick")
             assertEquals(pick.center.y, time.center.y, 6f, "on the same row")
             assertTrue(time.width < 100f, "small: ${time.width} dp wide")
-            assertNull(r.where("1.14.10"), "the time box is not showing: the card stays short")
+            assertNull(r.where("1.14.10"), "nothing to type in yet: the card stays short")
             val closed = assertNotNull(r.where("1.14")).height
             r.clickGroup("1.14.16")
-            assertNotNull(r.where("1.14.10"), "pressing the button drops the time box down")
-            assertTrue(assertNotNull(r.where("1.14")).height > closed + 20f, "the card grows only then")
-            r.clickGroup("1.14.16")
-            assertNull(r.where("1.14.10"), "and pressing it again puts it away")
+            assertNotNull(r.where("1.14.10"), "pressing the time turns it into a place to type in")
+            assertEquals(closed, assertNotNull(r.where("1.14")).height, 1f, "the card does not grow: nothing drops down")
+            r.clickGroup("1.14.18")
+            assertNull(r.where("1.14.10"), "the ✓ puts it away")
+            assertNotNull(r.where("1.14.16"), "and the words are back")
             r.shot("dayoff_card_time_button")
         } finally {
             r.scene.close()

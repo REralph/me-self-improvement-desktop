@@ -249,6 +249,38 @@ class SkinCareStoreAndWorkTest {
         assertEquals(listOf("Eye cream"), SkinCareStore(file).customProducts.map { it.name })
     }
 
+    @Test fun aProductTakenOffBeforeThePhoneKeptTheListIsHandedToItOnce() {
+        val dir = Files.createTempDirectory("a2-shared").toFile()
+        val file = File(dir, "skincare.json")
+        val sent = mutableListOf<com.example.a2desktop.link.LinkCareCommand>()
+        // The phone, as it answers: the record with whatever it was sent.
+        var phone = com.example.a2desktop.logic.SkinState()
+        val store = SkinCareStore(file)
+        store.sender = com.example.a2desktop.data.CareSender { commands, onDone ->
+            sent += commands
+            commands.forEach { phone = phone.apply(it) }
+            onDone(com.example.a2desktop.link.EditResult.Done(com.example.a2desktop.link.LinkEditReply(ok = true)))
+        }
+        store.retire(Product.GLYCOLIC) // an older phone app: kept on this PC only
+        assertTrue(sent.isEmpty() && Product.GLYCOLIC in store.retired)
+        assertTrue(File(dir, "skincare-removed.json").exists())
+
+        store.phoneShares = true
+        store.applyRemote(phone.toWire())
+        assertEquals(listOf("skin.setRemoved"), sent.map { it.op })
+        store.applyRemote(phone.toWire()) // the phone's answer
+        assertEquals(setOf(Product.GLYCOLIC), store.retired)
+        assertFalse(File(dir, "skincare-removed.json").exists(), "the phone has it now")
+        assertEquals(1, sent.size, "sent once")
+
+        store.restore(Product.GLYCOLIC)
+        store.applyRemote(phone.toWire())
+        assertTrue(store.retired.isEmpty(), "put back on both")
+        store.setTown("53.80,-1.55,Leeds")
+        assertEquals("53.80,-1.55,Leeds", phone.town)
+        dir.deleteRecursively()
+    }
+
     @Test fun aBlankOrRepeatedProductIsNotAdded() {
         val skin = SkinCareStore(file)
         skin.addProduct("   ")

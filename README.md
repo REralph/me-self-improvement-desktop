@@ -1,89 +1,101 @@
-# Mimi (Self-Improvement) – Desktop
+# ME (Self-Improvement) – Desktop
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin&logoColor=white)
 ![Compose Multiplatform](https://img.shields.io/badge/Compose-Desktop-4285F4?logo=jetpackcompose&logoColor=white)
 ![Windows](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-1712%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-1824%20passing-brightgreen)
 ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
 
-**Mimi** is a personal life-organiser made of two apps I designed and built: an [Android app](https://github.com/REralph/mimi-self-improvement-android) (habits,
-calendar, tasks, gym log, dream journal) and this **Windows desktop companion**, which syncs with the
-phone over home Wi-Fi and adds a big-screen calendar, a skin-care and supplements planner, a daily
-Vitality score, and a job-application tracker that reads Gmail.
+**ME** is a self-improvement app I designed and built. It puts a habit tracker, a skin-care scheduler, a vitamin
+scheduler, a to-do list, a gym log and a dream recorder on one calendar, and turns each day into a score.
 
-![Calendar page](docs/screenshots/calendar.png)
+This is the **Windows** app. It syncs over home Wi-Fi with [ME for Android](https://github.com/REralph/me-self-improvement-android).
+There is also an [iPhone version](https://github.com/REralph/me-self-improvement-ios).
 
-| Gym history | Job tracker (Gmail) |
+![The calendar: things to do, habits, tonight's skin care and today's vitamins on the left, the month in the middle, the Vitality score on the right](docs/screenshots/calendar.png)
+
+## What it does
+
+- **Habit tracker.** Tick habits off on a month calendar. Each one shows how long since the last time, the current
+  streak and how often it was done, and earns or costs points.
+- **Skin-care scheduler.** Plans every evening: exfoliating nights, serum nights and rest nights. It never puts two
+  exfoliating nights in a row, and it looks at the UV forecast and your work times before picking one.
+- **Vitamin and supplement scheduler.** What to take in the morning, at midday and in the evening, with each day's
+  total checked against NHS and EFSA upper limits. You can add your own.
+- **To-do list and repeating tasks.** Events, chores that come round every few days or weeks, and "smart days" that
+  move a chore to your next day off.
+- **Dream recorder.** Write a dream down before it fades, keep drafts and search old ones.
+- **Gym log.** Every workout with its exercises, sets, weights and total volume.
+- **Vitality score.** Each day is worth 100 points from vitamins, skin care, chores and habits, with bonus points on
+  top for training, stretching and meditating. The card shows where points were lost and what to change.
+- **Days-off countdown.** Work shifts come from [Fourth Better](https://github.com/REralph/fourth-better-work-schedule),
+  my rota app, and the 👾 counts down to the next day off.
+- **Job tracker.** Reads application emails from Gmail (read-only) and keeps one table of what was applied for, and
+  which jobs led to an interview, an offer or a rejection.
+- **Life in months.** A whole life as a grid of months, with the ones already lived filled in.
+
+| Skin-care scheduler | Dream recorder |
+|---|---|
+| ![Skin care page](docs/screenshots/skin-care.png) | ![Dreams page](docs/screenshots/dreams.png) |
+
+| Gym log | Job tracker |
 |---|---|
 | ![Gym page](docs/screenshots/gym.png) | ![Jobs page](docs/screenshots/jobs.png) |
 
-*Screenshots are rendered from the app's built-in sample data (`gradlew renderPreviews`), not real records.*
+| Days-off countdown | Life in months |
+|---|---|
+| ![Countdown on the calendar](docs/screenshots/countdown.png) | ![Life page](docs/screenshots/life.png) |
 
-## Try it (Windows 10/11, no install)
+*The pictures are drawn by the app itself from invented sample data.*
 
-1. Download `Mimi-desktop-1.1.0-windows-x64.zip` from the [latest release](https://github.com/REralph/mimi-self-improvement-desktop/releases/latest)
+## Try it (Windows 10 or 11, nothing to install)
+
+1. Download `ME-desktop-1.2.0-windows-x64.zip` from the [latest release](https://github.com/REralph/me-self-improvement-desktop/releases/latest)
    and unzip it. Java is included.
-2. Double-click **`Start Mimi demo.bat`**. The app opens with invented sample data and a pretend phone,
-   and nothing is read from or saved to your PC.
+2. Double-click **`Start ME demo.bat`**. The app opens with invented sample data and a pretend phone. It reads nothing
+   from your PC and saves nothing to it.
 
-Windows may warn that the app isn't code-signed: click **More info** → **Run anyway**. `Mimi.exe` on its own
-is the real app, which pairs with the Mimi phone app over Wi-Fi.
+Windows may warn that the app isn't code-signed: click **More info**, then **Run anyway**. `ME.exe` on its own is the
+real app, which pairs with the phone app over Wi-Fi.
 
-## Highlights
+## How it works
 
-- **Phone ↔ PC sync with its own secure protocol.** The phone runs a small HTTP server and the PC
-  polls it. Requests are signed with **HMAC-SHA256** (timestamp + nonce, so they can't be replayed),
-  and responses are gzipped and encrypted with **AES-256-GCM** using keys derived from a 100-bit
-  pairing key. Pairing is a **QR code** scan, and the PC finds the phone on the network by itself.
-- **The phone is the source of truth.** Edits made on the PC (habits, events, tasks, dreams,
-  skin-care choices) are sent as commands the phone validates and saves. Edits made while the phone
-  is unreachable wait in an **offline outbox**, and timestamps settle conflicts (the later change wins).
-- **Gmail integration (read-only OAuth)** that classifies application emails (applied, interview,
-  offer, rejection) and merges them with job folders on disk into one status table.
-- **Rules-based planners**: an evening skin-care plan that spaces out exfoliating nights and can use
-  a UV forecast (Open-Meteo), and a supplements schedule checked against NHS/EFSA upper limits.
-- **Vitality card**: every day is worth up to 100 points from supplements, skin care, repeating chores
-  and habits (a streak earns more the longer it runs; a bad habit costs more the more it repeats), with a
-  score over a chosen stretch (today, 3 days, a week, a month or more), plain-language "where I'm low"
-  notes and a companion that reacts to how the days are going.
-- **Kindle dashboard**: Mimi serves a small greyscale touch page to a Kindle on the same Wi-Fi, for
-  ticking off habits, skin care and supplements, with live London bus times (TfL) and the rain forecast.
-- **Diagnostics built in**: an activity log, a watchdog that records where the window froze, detection
-  of runs that didn't close properly, and a log-report script, used to improve the app from real use.
-- **Well tested**: 1,712 automated tests (unit and UI), plus **interop tests** that compile the phone's
-  real link code and run the desktop client against it whenever the phone project sits next to this one,
-  so the two sides can't drift apart.
-- Custom dark "glass" UI in Compose Desktop with its own window frame, an emoji picker and a
-  Reference mode that labels every UI section with a reference number.
+- **Phone and PC sync with a secure protocol of its own.** The phone runs a small HTTP server and the PC talks to it.
+  Requests are signed with **HMAC-SHA256** (with a timestamp and a one-time number, so they can't be replayed), and
+  answers are compressed and encrypted with **AES-256-GCM**. Pairing is one **QR code** scan.
+- **The phone holds the records.** Changes made on the PC are sent as commands, which the phone checks and saves. While
+  the phone is out of reach they wait in an **offline outbox**, and the later change wins.
+- **The planners are plain, tested rules.** Skin care, supplements, streaks and points are ordinary Kotlin with no
+  screen or network code in them, and the phone app uses the same files.
+- **Gmail through read-only OAuth.** The app sorts application emails by simple rules and keeps only the result, never
+  the email.
+- **A Kindle page.** ME serves a small black-and-white page to a Kindle on the same Wi-Fi, for ticking things off, with
+  live London bus times (TfL) and the rain forecast.
+- **It watches its own health.** An activity log, a watchdog that notes where the window froze, and a check for runs
+  that didn't close properly.
+- **1,824 automated tests**, run on every push by GitHub Actions, which also draws the pictures above and builds the
+  Windows app. Extra tests run the phone's real sync code against the PC's when both projects are side by side.
 
-## Tech stack
-
-Kotlin 2.4 · Compose Multiplatform (Desktop) · Material 3 · kotlinx.serialization · Java HTTP client ·
-javax.crypto (AES-GCM, HMAC) · ZXing (QR codes) · Gmail REST API with OAuth 2.0 · Gradle · jpackage (MSI)
-
-The Android half (Kotlin, Jetpack Compose, Room, WorkManager) is
-**[mimi-android-app](https://github.com/REralph/mimi-self-improvement-android)**.
+**Built with:** Kotlin 2.4, Compose Multiplatform, Material 3, kotlinx.serialization, Java HTTP client, javax.crypto,
+ZXing (QR codes), Gmail REST API with OAuth 2.0, Gradle, jpackage.
 
 ## Build and run
 
-Requires JDK 17+ on Windows.
+Needs JDK 17 or newer on Windows.
 
 ```bash
 gradlew run                 # start the app
-gradlew run --args=--demo   # start it with sample data and a pretend phone (see DemoMode.kt)
-gradlew test                # run the test suite
-gradlew renderPreviews      # render every page to PNG with sample data (build/previews)
-gradlew createDistributable # self-contained app folder with Mimi.exe (build/compose/binaries)
-install.bat                 # build and install as "Mimi" with Desktop and Start-menu shortcuts
+gradlew run --args=--demo   # start it with sample data and a pretend phone
+gradlew test                # run the tests
+gradlew renderPreviews      # draw every page to a picture (build/previews)
+gradlew createDistributable # a folder with ME.exe (build/compose/binaries)
+install.bat                 # build it and install it with Desktop and Start-menu shortcuts
 ```
 
-Without a paired phone the real app shows only the **Phone** page. Everything else needs a phone running
-the Mimi Android app on the same Wi-Fi, or the demo mode.
+Without a paired phone the real app shows only its **Phone** page. The demo needs no phone.
 
-## More
-
-- **[User guide](docs/USER_GUIDE.md)**: every page and setting in detail.
-- **[Mimi for Android](https://github.com/REralph/mimi-self-improvement-android)**: the phone half (Kotlin, Jetpack Compose, Room).
+The [user guide](docs/USER_GUIDE.md) covers every page and setting. ME was called Mimi until December 2026, so a few
+names in the code still say so.
 
 ## Licence
 

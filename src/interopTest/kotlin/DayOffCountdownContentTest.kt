@@ -38,9 +38,9 @@ import org.jetbrains.skia.Image
 
 /**
  * The phone's 👾 section — the phone's own files (ui/calendar/DayOffCountdownContent.kt, DayOffCalendar.kt), compiled here and drawn at phone width (360) with real touches
- * and real typing: the card with the time left and its Pick date button at the side; the calendar and the time box that drop down under it; a tap on a day picks it (days
- * before today can't be picked), the arrows turn the months, the 👾 sits on the day it counts to by itself, a time typed in the box is reported as soon as it is whole, Use
- * automatic shows only while a date is picked, and every control asks for its Reference-mode number. Pictures are saved in build/test-shots.
+ * and real typing: the card with the time left and its three words (Automatic, Pick date, the time), the chosen one with a white neon line under it; the calendar that drops down under them; the time typed
+ * over its own words, with a ✓ beside it; a tap on a day picks it (days before today can't be picked), the arrows turn the months, the 👾 sits on the day it counts to by itself, a time typed is reported
+ * as soon as it is whole, Automatic puts the calendar away, and every control asks for its Reference-mode number. Pictures are saved in build/test-shots.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 class DayOffCountdownContentTest {
@@ -65,6 +65,8 @@ class DayOffCountdownContentTest {
         val dates = mutableListOf<LocalDate>()
         val times = mutableListOf<LocalTime>()
         val refs = mutableListOf<String>()
+        /** Where each numbered control is, read from its own layout. */
+        val spots = mutableMapOf<String, androidx.compose.ui.geometry.Rect>()
         /** Where the calendar starts on the page (read from its own layout, so a card above it that wraps onto more lines does not move the taps). */
         var calendarTop = 0f
         /** The middle of the first row of the calendar's cells: 96 dp under the calendar's top (its month row and the weekday names come first). */
@@ -80,7 +82,7 @@ class DayOffCountdownContentTest {
                 Box(Modifier.fillMaxSize().background(Color.Black)) {
                     DayOffPanel(
                         ui.value, pickerOpen.value, { toggles++; pickerOpen.value = !pickerOpen.value }, work, { dates += it }, { times += it }, { useAutomatic++ },
-                        ref = { id, _ -> refs += id; if (id == "0.28.2") Modifier.onGloballyPositioned { calendarTop = it.boundsInRoot().top } else Modifier },
+                        ref = { id, _ -> refs += id; Modifier.onGloballyPositioned { spots[id] = it.boundsInRoot(); if (id == "0.28.2") calendarTop = it.boundsInRoot().top } },
                     )
                 }
             }
@@ -91,6 +93,8 @@ class DayOffCountdownContentTest {
             repeat(frames) { time += 50_000_000; image?.close(); image = scene.render(time) }
             return image!!
         }
+        /** Taps the middle of the control numbered [id]. */
+        fun press(id: String) = spots.getValue(id).center.let { tap(it.x, it.y) }
         fun tap(x: Float, y: Float) {
             val at = Offset(x, y)
             time += 100_000_000
@@ -129,9 +133,7 @@ class DayOffCountdownContentTest {
         settle().close()
     }
 
-    // Positions are read off countdown_closed.png / countdown_open.png (360 wide): the card is at the top, the Pick date button at its right; with the calendar down, its
-    // cells are 296 / 7 wide, 49 apart; November 2026 starts on a Sunday. Everything with a date picked is the same, but the card's time left wraps onto a second line.
-    private val pickDate = Offset(300f, 40f)
+    // With the calendar down (360 wide) its cells are 296 / 7 wide, 49 apart; November 2026 starts on a Sunday. The buttons are found by their numbers.
     private val cellWidth = 296f / 7f
     private fun nov(day: Int) = LocalDate.of(2026, 11, day)
 
@@ -145,15 +147,41 @@ class DayOffCountdownContentTest {
         assertEquals("07:05", clockText(LocalTime.of(7, 5)))
     }
 
-    // ---- the card and its button ----
+    // ---- the card and its words ----
 
-    @Test fun theCardShowsTheTimeLeftAndAPickDateButtonAtItsSide() = page(automatic) {
+    @Test fun theCardShowsTheTimeLeftAndThreeWords() = page(automatic) {
         shot("countdown_closed")
-        assertTrue("0.28.1" in refs, "the Pick date button asks for its number: $refs")
-        assertFalse("0.28.2" in refs, "no calendar yet")
+        assertEquals(listOf("0.28.4", "0.28.1", "0.28.5"), refs.distinct(), "Automatic, Pick date and the time ask for their numbers; no calendar and no place to type yet")
     }
 
-    @Test fun theCalendarAndTimeBoxAreNotThereUntilPickDateIsPressed() {
+    /** How brightly the white neon line under the word numbered [id] is lit (the brightest near-white pixel along its bottom edge). */
+    private fun Page.underline(id: String): Int {
+        val bitmap = bitmap()
+        val word = spots.getValue(id)
+        var most = 0
+        for (y in (word.bottom - 3f).toInt()..(word.bottom + 1f).toInt()) for (x in (word.left + word.width * 0.3f).toInt() until (word.right - word.width * 0.3f).toInt()) {
+            val c = bitmap.getColor(x, y)
+            most = maxOf(most, minOf((c shr 16) and 0xFF, (c shr 8) and 0xFF, c and 0xFF))
+        }
+        return most
+    }
+
+    @Test fun theChosenWordHasAWhiteNeonLineUnderItAndWhileTheCalendarIsDownThatIsPickDateNotAutomatic() {
+        page(automatic) {
+            assertTrue(underline("0.28.4") > 180, "Automatic is lit (${underline("0.28.4")})")
+            assertTrue(underline("0.28.1") < 80, "Pick date is not (${underline("0.28.1")})")
+            assertTrue(underline("0.28.5") < 80, "the time never is (${underline("0.28.5")})")
+            press("0.28.1")
+            assertTrue(underline("0.28.1") > 180, "the calendar down: Pick date is lit")
+            assertTrue(underline("0.28.4") < 80, "and Automatic is not (${underline("0.28.4")})")
+        }
+        page(picked) {
+            assertTrue(underline("0.28.1") > 180, "a date picked: Pick date is lit")
+            assertTrue(underline("0.28.4") < 80, "Automatic is not")
+        }
+    }
+
+    @Test fun theCalendarIsNotThereUntilPickDateIsPressedAndNothingElseDropsDown() {
         val closed = Page(automatic, open = false, work = work)
         val opened = Page(automatic, open = true, work = work)
         try {
@@ -162,8 +190,9 @@ class DayOffCountdownContentTest {
             var below = false
             for (y in 220 until 420) for (x in 20 until 340) if (a.getColor(x, y) != b.getColor(x, y)) below = true
             assertTrue(below, "the calendar is drawn under the card once it is down")
-            assertEquals(listOf("0.28.1"), closed.refs.distinct())
-            assertEquals(listOf("0.28.1", "0.28.2", "0.28.3"), opened.refs.distinct(), "the calendar and the time box have numbers too")
+            assertFalse("0.28.2" in closed.refs || "0.28.3" in closed.refs)
+            assertTrue("0.28.2" in opened.refs, "the calendar has its number")
+            assertFalse("0.28.3" in opened.refs, "there is nowhere to type until the time is pressed")
             opened.shot("countdown_open")
         } finally {
             closed.scene.close()
@@ -172,10 +201,10 @@ class DayOffCountdownContentTest {
     }
 
     @Test fun pressingPickDateDropsTheCalendarDownAndPressingItAgainPutsItAway() = page(automatic) {
-        tap(pickDate.x, pickDate.y)
+        press("0.28.1")
         assertEquals(1, toggles)
         assertTrue(pickerOpen.value)
-        tap(pickDate.x, pickDate.y)
+        press("0.28.1")
         assertEquals(2, toggles)
         assertFalse(pickerOpen.value)
     }
@@ -227,32 +256,39 @@ class DayOffCountdownContentTest {
         }
     }
 
-    // ---- the time box ----
+    // ---- the time, typed over its own words ----
 
-    @Test fun aTimeTypedInTheBoxIsReportedAsSoonAsItIsWhole() = page(automatic, open = true) {
-        tap(TIME_BOX.x, TIME_BOX.y)
-        // The box starts with the time in use ("12:00"); select it all and type over it.
-        repeat(5) { scene.sendKeyEvent(composeKeyEvent(java.awt.event.KeyEvent(dummy, java.awt.event.KeyEvent.KEY_PRESSED, time / 1_000_000, 0, java.awt.event.KeyEvent.VK_BACK_SPACE, '\b'))) }
-        settle().close()
-        type("083")
-        assertTrue(times.isEmpty() || times.last() == LocalTime.of(8, 30), "three digits are enough for 8:30 only when they cannot be an hour: $times")
+    @Test fun pressingTheTimeTurnsItIntoAPlaceToTypeWhereItStandsAndAWholeTimeIsReportedAtOnce() = page(automatic) {
+        val words = spots.getValue("0.28.5")
+        press("0.28.5")
+        val field = spots.getValue("0.28.3")
+        assertTrue(kotlin.math.abs(field.center.y - words.center.y) < 4f, "where the words were: $words, $field")
+        assertTrue(spots.getValue("0.28.6").left >= field.right - 1f, "the ✓ to its right")
+        type("083") // the whole time there was is selected: this replaces it
+        assertTrue(times.isEmpty(), "three digits are not a whole time here: $times")
         type("0")
         assertEquals(LocalTime.of(8, 30), times.lastOrNull(), "0830 typed: counting to 08:30 at once ($times)")
+        type("945") // one digit onto a whole time starts a new one
+        assertEquals(LocalTime.of(9, 45), times.lastOrNull(), "$times")
         shot("countdown_time_typed")
     }
 
-    // ---- Use automatic, the button ----
+    @Test fun theTickUsesAShortTimeAndBringsTheWordsBack() = page(automatic) {
+        press("0.28.5")
+        type("17")
+        assertTrue(times.isEmpty(), "17 alone is not a whole time yet: $times")
+        refs.clear()
+        press("0.28.6")
+        assertEquals(LocalTime.of(17, 0), times.lastOrNull(), "the ✓ makes it 17:00")
+        assertTrue("0.28.5" in refs && "0.28.3" !in refs.takeLast(3), "and the words are back: $refs")
+    }
 
-    @Test fun useAutomaticIsOnlyOfferedWhileADateIsPicked() {
-        val auto = Page(automatic, open = true, work = work)
-        val other = Page(picked, open = true, work = work)
-        try {
-            assertFalse("0.28.4" in auto.refs)
-            assertTrue("0.28.4" in other.refs, "the picked page has Use automatic (0.28.4)")
-        } finally {
-            auto.scene.close()
-            other.scene.close()
-        }
+    // ---- Automatic, and the 👾 button ----
+
+    @Test fun automaticGoesBackToTheDaysOffAndPutsTheCalendarAway() = page(picked, open = true) {
+        press("0.28.4")
+        assertEquals(1, useAutomatic)
+        assertFalse(pickerOpen.value)
     }
 
     @Test fun theButtonOnTheCalendarsTopRowIsLitWhileTheSectionIsDown() {
@@ -271,16 +307,19 @@ class DayOffCountdownContentTest {
         }
         val up = render(false)
         val down = render(true)
-        var differs = false
-        for (y in 20 until 60) for (x in 10 until 60) if (up.getColor(x, y) != down.getColor(x, y)) differs = true
-        assertTrue(differs, "the 👾 button looks different while its section is down")
-    }
-
-    private companion object {
-        /** The middle of the first row of the calendar's cells, on the page with the calendar down (read off countdown_open.png). */
-
-
-        /** The middle of the time box under the calendar (read off countdown_open.png). */
-        val TIME_BOX = Offset(100f, 686f)
+        fun Bitmap.count(test: (Int, Int, Int) -> Boolean): Int {
+            var n = 0
+            for (y in 0 until height) for (x in 0 until width) {
+                val c = getColor(x, y)
+                if (test((c shr 16) and 0xFF, (c shr 8) and 0xFF, c and 0xFF)) n++
+            }
+            return n
+        }
+        val purple = { r: Int, g: Int, b: Int -> r - g > 25 && b - g > 40 }
+        val green = { r: Int, g: Int, b: Int -> g - r > 14 && g > 50 }
+        // 2026-12-02: back beside the phone; lit by a purple glow behind the 👾 and nothing else — no green circle (the first top-row 👾 had one).
+        // (At this size the glow's soft outer half is too faint over black to count as purple: its brighter middle adds a good hundred and more clearly purple pixels.)
+        assertTrue(down.count(purple) > up.count(purple) + 100, "a purple glow comes up behind the 👾 while the section is down: ${down.count(purple)} purple pixels against ${up.count(purple)}")
+        assertTrue(up.count(green) < 10 && down.count(green) < 10, "no green circle or box round it, lit or not: ${up.count(green)} and ${down.count(green)} green pixels")
     }
 }

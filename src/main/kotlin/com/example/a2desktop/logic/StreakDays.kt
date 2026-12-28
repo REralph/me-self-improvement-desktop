@@ -5,14 +5,16 @@ import java.time.LocalDate
 
 /**
  * The habits that stop a day counting for the streak habit when recorded on it (the same rule as the
- * phone): every other habit that is Linked to the Calendar, plus any habit explicitly set to break the
- * streak. A "Do Not Link" habit with no relationship to the streak habit doesn't affect it.
+ * phone): every other habit that is Linked to the Calendar — except the healthy ones, the gym,
+ * meditating, stretching and the like (2026-12-25: only a minus or a 0 record puts the cloud out) — plus
+ * any habit explicitly set to break the streak. A "Do Not Link" habit with no relationship to the streak
+ * habit doesn't affect it.
  */
 fun List<Habit>.streakConflictingIds(streakHabitId: Long?): Set<Long> =
     if (streakHabitId == null) {
         emptySet()
     } else {
-        filter { it.id != streakHabitId && (it.linkedToCalendar || it.breaksStreakOfHabitId == streakHabitId) }
+        filter { it.id != streakHabitId && ((it.linkedToCalendar && !looksGood(it.name)) || it.breaksStreakOfHabitId == streakHabitId) }
             .map { it.id }
             .toSet()
     }

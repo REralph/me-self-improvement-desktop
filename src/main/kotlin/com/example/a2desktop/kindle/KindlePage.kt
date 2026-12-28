@@ -10,7 +10,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Everything the Kindle page shows, already worked out from Mimi's stores (see [KindleServer]). Plain data, so the page
+ * Everything the Kindle page shows, already worked out from ME's stores (see [KindleServer]). Plain data, so the page
  * can be tested without the app.
  */
 data class KindleView(
@@ -83,7 +83,7 @@ fun kindlePageHtml(v: KindleView): String {
         """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="refresh" content="${if (v.buses.isEmpty()) 600 else 120}; url=/k/$k?m=${v.month}">
-<title>Mimi</title><style>
+<title>ME</title><style>
 html,body{background:#fff;color:#000;margin:0}
 body{font-family:sans-serif;font-size:26px;line-height:1.25;padding:18px 22px 40px}
 h1{font-size:40px;margin:0}

@@ -33,6 +33,8 @@ import com.example.a2desktop.logic.LowSection
 import com.example.a2desktop.logic.Need
 import com.example.a2desktop.logic.NeedKind
 import com.example.a2desktop.data.VitalityStore
+import com.example.a2desktop.logic.CountAgain
+import com.example.a2desktop.logic.CountRow
 import com.example.a2desktop.logic.dayVitality
 import com.example.a2desktop.theme.A2Theme
 import com.example.a2desktop.ui.COMPANION_DP
@@ -49,6 +51,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
@@ -113,7 +116,7 @@ class VitalityUiTest {
         fun group(id: String): Rect = assertNotNull(dev.groups[id], "group $id is on screen").bounds
     }
 
-    private fun card(days: List<DayVitality>, selected: LocalDate = today, animate: Boolean = false, height: Int = 1500, startFolded: Boolean = false, needs: List<Need>? = null, bonus: List<BonusView> = emptyList(), low: List<LowSection>? = null, lowNote: String? = null, height2: Int = height): Rig {
+    private fun card(days: List<DayVitality>, selected: LocalDate = today, animate: Boolean = false, height: Int = 1500, startFolded: Boolean = false, needs: List<Need>? = null, bonus: List<BonusView> = emptyList(), low: List<LowSection>? = null, lowNote: String? = null, height2: Int = height, counts: List<CountRow> = emptyList()): Rig {
         val dev = DevMode().also { it.enabled = true }
         lateinit var rig: Rig
         val scene = ImageComposeScene(width = 450, height = height, density = Density(1f)) {
@@ -121,7 +124,7 @@ class VitalityUiTest {
                 CompositionLocalProvider(LocalDevMode provides dev) {
                     var folded by remember { mutableStateOf(startFolded) }
                     Box(Modifier.padding(20.dp).width(410.dp)) {
-                        VitalityView(days, today, selected, onPick = { rig.picked += it }, onSettings = { rig.settingsPressed++ }, onHelp = { rig.helpPressed++ }, animate = animate, collapsed = folded, onToggle = { folded = !folded }, needs = needs, low = low, lowNote = lowNote, bonus = bonus, onBonusTick = { rig.bonusTicked += it }, onBonusManage = { rig.bonusManage++ })
+                        VitalityView(days, today, selected, onPick = { rig.picked += it }, onSettings = { rig.settingsPressed++ }, onHelp = { rig.helpPressed++ }, animate = animate, collapsed = folded, onToggle = { folded = !folded }, needs = needs, low = low, lowNote = lowNote, bonus = bonus, onBonusTick = { rig.bonusTicked += it }, onBonusManage = { rig.bonusManage++ }, counts = counts)
                     }
                 }
             }
@@ -144,6 +147,28 @@ class VitalityUiTest {
 
     private fun near(actual: Triple<Int, Int, Int>, r: Int, g: Int, b: Int, tolerance: Int = 8) =
         kotlin.math.abs(actual.first - r) <= tolerance && kotlin.math.abs(actual.second - g) <= tolerance && kotlin.math.abs(actual.third - b) <= tolerance
+
+    private val counted = listOf(
+        CountRow("☁️", "Clear", streakDays = 3, total = 42, totalDays = 92),
+        CountRow("🍵", "Tea", daysSince = 3, again = CountAgain(41), lastDate = today.minusDays(3), nextDate = today.plusDays(41), limit = 4),
+        CountRow("🍰", "Cake", daysSince = 81, again = CountAgain(0, 1), lastDate = today.minusDays(81), nextDate = today, limit = 1),
+        CountRow("🏋️", "Gym", daysSince = 151, lastDate = today.minusDays(151)),
+        CountRow("🎲", "Dice", again = CountAgain(69), nextDate = today.plusDays(69), limit = 2),
+    )
+
+    @Test fun theCountsBoxSitsAtTheTopOfTheCardAndFoldsAwayWithIt() {
+        val rig = card(sixty({ 80 }), counts = counted)
+        rig.shot("vitality-counts")
+        val box = rig.group("1.15.37")
+        assertTrue(box.width > 370f, "the box is as wide as the card: $box")
+        // Five short lines, above the companion (1.15.6) and everything else.
+        assertTrue(box.height in 150f..260f, "a heading and five rows: $box")
+        assertTrue(box.bottom <= rig.group("1.15.6").top, "$box above ${rig.group("1.15.6")}")
+        // Nothing to count: no box.
+        assertNull(card(sixty({ 80 })).dev.groups["1.15.37"])
+        // Folded down to its title line, the card shows no box.
+        assertNull(card(sixty({ 80 }), counts = counted, startFolded = true).dev.groups["1.15.37"])
+    }
 
     @Test fun theArrowFoldsTheCardDownToOneLineAndOpensItAgain() {
         val r = card(sixty(score = { 100 }))
@@ -215,10 +240,10 @@ class VitalityUiTest {
 
     private val sampleLow = listOf(
         LowSection(
-            LowKind.VITAMINS, "💊", "Vitamins & supplements", "62% of doses taken",
+            LowKind.VITAMINS, "💊", "Vitamins & supplements", "31 of 50 points a day",
             listOf(
-                LowItem("Zinc", "taken 9 of 30 days (30%)", "Helps your immune system, wound and skin healing, and taste and smell — low intake can mean more colds and slower healing."),
-                LowItem("Vitamin K2", "taken 10 of 30 days (33%)", "Helps put calcium into your bones rather than your arteries — low intake over years may weaken bones and affect blood vessels."),
+                LowItem("Zinc", "taken 9 of 30 days","Helps your immune system, wound and skin healing, and taste and smell — low intake can mean more colds and slower healing."),
+                LowItem("Vitamin K2", "taken 10 of 30 days","Helps put calcium into your bones rather than your arteries — low intake over years may weaken bones and affect blood vessels."),
             ),
         ),
         LowSection(LowKind.UPKEEP, "🔁", "Upkeep", "1 overdue", listOf(LowItem("10% Water Change", "45 days overdue", "Waste builds up in the water, which stresses whatever lives in it and encourages algae."))),
@@ -317,12 +342,12 @@ class VitalityUiTest {
             assertEquals(listOf("massage", "sauna"), r.bonusTicked, "each press names its own bonus thing")
             r.click(r.group("1.15.13.99").center)
             assertEquals(1, r.bonusManage)
-            // The done one is lit in gold, the other is plain.
+            // The done one glows gold behind its emoji (no box or edge since 2026-12-07), the other is plain.
             val bmp = r.bitmap()
             val lit = bmp.rgb(sauna.left + 1.5f, sauna.center.y)
             val plain = bmp.rgb(massage.left + 1.5f, massage.center.y)
-            assertTrue(lit.first > 150 && lit.second > 120 && lit.third < 120, "the sauna's edge is gold: $lit")
-            assertTrue(plain.first < 120, "the massage's is not: $plain")
+            assertTrue(lit.first - lit.third > 15 && lit.second - lit.third > 10, "a gold glow behind the sauna: $lit")
+            assertTrue(plain.first - plain.third < 8, "none behind the massage: $plain")
         } finally {
             r.scene.close()
         }
@@ -370,15 +395,13 @@ class VitalityUiTest {
     /** The companion alone on black, in a 200 dp square, its middle at (100, 100). */
     private fun companion(
         band: VitalityBand? = VitalityBand.STRONG,
-        progress: Float = 0f,
-        showRing: Boolean = false,
         damage: Int = 0,
         charged: Boolean = false,
         animate: Boolean = false,
     ): CompanionRig = CompanionRig(
         ImageComposeScene(width = 200, height = 200, density = Density(1f)) {
             Box(Modifier.size(200.dp).background(Color.Black), contentAlignment = Alignment.Center) {
-                CompanionEmoji(band, progress, showRing, damage, charged, animate)
+                CompanionEmoji(band, damage, charged, animate)
             }
         },
     )
@@ -398,24 +421,18 @@ class VitalityUiTest {
         }
     }
 
-    @Test fun theRingFillsClockwiseFromTheTopAsTodaysDosesAreTaken() {
-        val sixty = companion(progress = 0.6f, showRing = true)
-        val none = companion(progress = 0f, showRing = true)
-        val noRing = companion(progress = 0.6f, showRing = false)
+    @Test fun noCircleIsDrawnRoundHim() {
+        val radiant = companion(VitalityBand.RADIANT)
+        val hurt = companion(VitalityBand.STEADY, damage = 5)
         try {
-            val bmp = sixty.draw()
-            val c = COMPANION_DP / 2f
-            val ringR = c - 6f
-            val top = bmp.rgb(100f, 100f - ringR)
-            val right = bmp.rgb(100f + ringR, 100f)
-            val bottom = bmp.rgb(100f, 100f + ringR)
-            val left = bmp.rgb(100f - ringR, 100f)
-            assertTrue(top.third > 200 && right.third > 200 && bottom.third > 200, "the top, the right and the bottom are filled at 60% (216 of 360 degrees): $top $right $bottom")
-            assertTrue(left.third < 100, "the left isn't: $left")
-            assertTrue(none.draw().rgb(100f + ringR, 100f).third < 100, "with nothing taken only the faint track shows")
-            assertTrue(noRing.draw().rgb(100f + ringR, 100f).third < 100, "no record, no ring")
+            // Where the ring ran (and the red edge of bad habits, just outside it): now only the faint far end of the glow, no line.
+            val ringR = COMPANION_DP / 2f - 6f
+            for ((name, picture) in listOf("radiant" to radiant.draw(), "with bad habits" to hurt.draw())) {
+                val round = listOf(picture.rgb(100f, 100f - ringR), picture.rgb(100f + ringR, 100f), picture.rgb(100f - ringR, 100f), picture.rgb(100f - ringR * 0.7f, 100f - ringR * 0.7f))
+                assertTrue(round.all { (r, g, b) -> r < 60 && g < 60 && b < 60 }, "$name: dark all round where a circle would be: $round")
+            }
         } finally {
-            sixty.scene.close(); none.scene.close(); noRing.scene.close()
+            radiant.scene.close(); hurt.scene.close()
         }
     }
 
@@ -486,7 +503,7 @@ class VitalityUiTest {
         try {
             r.shot("vitality_card_full")
             assertNotEquals(0, r.group("1.15").height.toInt())
-            // The full card is long now (2026-11-30: it also holds the mood trail and ladder and the lists of where the points go); the arrow folds it to the summary or to one row. This only stops it growing without limit.
+            // The full card is long now (2026-11-30: it also holds the lists of where the points go); the arrow folds it to the summary or to one row. This only stops it growing without limit.
             assertTrue(r.group("1.15").height < 1300f, "the card stays within bounds (${r.group("1.15").height} dp)")
         } finally {
             r.scene.close()

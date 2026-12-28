@@ -28,7 +28,7 @@ import java.util.Locale
 //  - The user's own products: Findley glycolic + vitamin C treatment and The Ordinary Glycolic Acid 7% toner
 //    (both exfoliating, so they share one allowance and never share a night); The Ordinary Niacinamide 10% +
 //    Zinc 1%; Minimalist Vitamin C 10% (listed as a morning serum, moved to evenings because the user only
-//    uses products then); CeraVe Moisturising Cream.
+//    uses products then); CeraVe Moisturising Cream; The Ordinary Alpha Arbutin 2% + HA (added 2026-12-21: a water-based brightening serum for uneven tone and dark spots, on serum nights like the others).
 //  - NO source gives an exact number of rest nights. The rest rules below are a deliberately cautious design
 //    choice, not a medical standard.
 // General information, not medical advice.
@@ -39,6 +39,7 @@ enum class Product(val label: String, val short: String) {
     TONER("The Ordinary Glycolic Acid 7% Exfoliating Toner", "Glycolic toner"),
     VITAMIN_C("Minimalist Vitamin C 10%", "Vitamin C"),
     NIACINAMIDE("The Ordinary Niacinamide 10% + Zinc 1%", "Niacinamide"),
+    ARBUTIN("The Ordinary Alpha Arbutin 2% + HA", "Alpha arbutin"),
     MOISTURISER("CeraVe Moisturising Cream", "Moisturiser"),
 
     /** Not one of the user's listed products — advised because the FDA recommends daily sunscreen with AHAs. */
@@ -109,6 +110,9 @@ object SkinCareRules {
 
     /** Time to get to and from work, the only time the user is really outdoors. */
     const val COMMUTE_MINUTES = 30
+
+    /** The day alpha arbutin joined the serum turns; the evenings before it keep the turns they were planned with. */
+    val ARBUTIN_FROM: LocalDate = LocalDate.of(2026, 12, 21)
 }
 
 /**
@@ -154,10 +158,13 @@ enum class EveningKind(val label: String) {
     CALM("Niacinamide"),
     BRIGHTEN("Vitamin C"),
     BOTH("Vit C + Niacinamide"),
-    REST("Rest night");
+    REST("Rest night"),
+
+    /** Last here so the numbers the choices carry in Reference mode stay where they were; the menus show the rest night last ([availableKinds]). */
+    ARBUTIN("Alpha arbutin");
 
     val exfoliation: Boolean get() = this == GLYCOLIC || this == TONER
-    val serum: Boolean get() = this == CALM || this == BRIGHTEN || this == BOTH
+    val serum: Boolean get() = this == CALM || this == BRIGHTEN || this == BOTH || this == ARBUTIN
 }
 
 /** The products an evening of this [kind] puts on, in the order they go on. A rest night is just the moisturiser, if wanted. */
@@ -168,6 +175,7 @@ fun eveningProducts(kind: EveningKind): List<Product> = when (kind) {
     EveningKind.BRIGHTEN -> listOf(Product.VITAMIN_C, Product.MOISTURISER)
     EveningKind.BOTH -> listOf(Product.VITAMIN_C, Product.NIACINAMIDE, Product.MOISTURISER)
     EveningKind.REST -> listOf(Product.MOISTURISER)
+    EveningKind.ARBUTIN -> listOf(Product.ARBUTIN, Product.MOISTURISER)
 }
 
 /** How the sun is described in a reason: "UV 5 is forecast" or "the sun is moderate this time of year". */
@@ -259,9 +267,10 @@ fun planRoutine(
 private fun chosenAhead(log: SkinCareLog, date: LocalDate, used: Set<LocalDate>): EveningKind? =
     log.chosenKinds[date]?.takeIf { date !in used && date !in log.eveningKinds }
 
-/** The serum that follows [last] one: niacinamide, then Vitamin C, then BOTH (the heavier night), then round again. */
+/** The serum that follows [last] one: niacinamide, then alpha arbutin (from [SkinCareRules.ARBUTIN_FROM]), then Vitamin C, then BOTH (the heavier night), then round again. */
 private fun nextSerum(last: EveningKind?, date: LocalDate): EveningKind = when (last) {
-    EveningKind.CALM -> EveningKind.BRIGHTEN
+    EveningKind.CALM -> if (date.isBefore(SkinCareRules.ARBUTIN_FROM)) EveningKind.BRIGHTEN else EveningKind.ARBUTIN
+    EveningKind.ARBUTIN -> EveningKind.BRIGHTEN
     EveningKind.BRIGHTEN -> EveningKind.BOTH
     EveningKind.BOTH -> EveningKind.CALM
     else -> if (date.toEpochDay() % 2 == 0L) EveningKind.BRIGHTEN else EveningKind.CALM
@@ -277,9 +286,10 @@ private fun nextSerum(last: EveningKind?, date: LocalDate): EveningKind = when (
  * is taken as it was, and the nights after it follow from it. When [confirmFrom] and [today] are given, a night from
  * [confirmFrom] up to (not including) [today] that the log doesn't show as done is MISSED, and so is a night the user
  * answered ✗ ([SkinCareLog.eveningsSkipped]): the plan doesn't count it (no exfoliation or serum is remembered from
- * it), so the nights after it are chosen as if it hadn't been planned.
+ * it), so the nights after it are chosen as if it hadn't been planned — except that the order is kept: a missed exfoliant is still the next exfoliant, and a
+ * missed serum is put on before another exfoliating night.
  *
- * Every other night is a serum night (niacinamide, Vitamin C, or both together as the heavier night, taking turns)
+ * Every other night is a serum night (niacinamide, alpha arbutin, Vitamin C, or both niacinamide and Vitamin C together as the heavier night, taking turns)
  * or a BLANK rest night: the night after an exfoliating night is always blank, and so is the night after a serum
  * night — so some evenings have nothing active on. Every evening that has anything on ends with the moisturiser.
  */
@@ -296,6 +306,8 @@ fun planSkinCare(
     val toner = log.tonerNights.toMutableSet()
     // The serum nights so far: what the user recorded (even from before [from]), then what the plan puts on.
     val serums = log.eveningKinds.filterValues { it.serum }.toMutableMap()
+    // A serum night that was planned and not done. It keeps its place in the order: it comes before the next glycolic (2026-12-16: "if I miss out a routine, make sure the correct next routine is added on").
+    var serumOwed: EveningKind? = null
     return (0 until days).map { offset ->
         val date = from.plusDays(offset.toLong())
         val unconfirmed = confirmFrom != null && today != null && !date.isBefore(confirmFrom) && date.isBefore(today)
@@ -362,6 +374,7 @@ fun planSkinCare(
                 exfoliate = false
                 whyNot = "No glycolic tonight — that's already $inLastSix exfoliating nights this week (the treatment and the toner count together)"
             }
+            serumOwed != null -> { exfoliate = false; whyNot = "You missed a serum night — that one comes first, then the glycolic" }
             else -> {
                 exfoliate = true
                 val shiftTomorrow = work.shiftOn(tomorrow)
@@ -386,9 +399,12 @@ fun planSkinCare(
             recorded != null -> recorded
             heldForSerum != null -> EveningKind.REST
             yesterday in used || yesterday in serums -> EveningKind.REST
-            else -> nextSerum(serums.filterKeys { it.isBefore(date) }.maxByOrNull { it.key }?.value, date)
+            else -> serumOwed ?: nextSerum(serums.filterKeys { it.isBefore(date) }.maxByOrNull { it.key }?.value, date)
         }
-        if (kind.serum && !missed) serums[date] = kind
+        if (kind.serum) {
+            if (!missed) serums[date] = kind
+            serumOwed = if (missed) kind else null
+        }
 
         val afterGlycolic = yesterday in used
         DayRoutine(

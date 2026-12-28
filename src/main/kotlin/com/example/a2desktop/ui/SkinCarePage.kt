@@ -123,13 +123,13 @@ private fun GentleCard() {
             Text("What the plan does", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Bullet("At most 2 exfoliating nights in any week. The Findley treatment and the toner are both glycolic acid, so they count together and never share a night.")
             Bullet("Never two exfoliating nights in a row — and every exfoliating night is followed by a blank night with nothing active on.")
-            Bullet("The serum nights go round niacinamide (N), Vitamin C (C), then both together (NC — your heavier night). Each serum night is followed by a blank night too. That works out at about 3 blank nights a week.")
+            Bullet("The serum nights go round niacinamide (N), alpha arbutin (A), Vitamin C (C), then niacinamide and Vitamin C together (NC — your heavier night). Each serum night is followed by a blank night too. That works out at about 3 blank nights a week.")
             Bullet("No exfoliating night before a day you'd be out in strong sun (UV 3+), and when tomorrow's work isn't known it plays safe.")
             Text("What it's based on", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
             Bullet("AAD, Cleveland Clinic and Harvard Health: exfoliate at most 2–3 times a week — skin needs time to repair between — and stop if it stings, reddens, flakes or feels tight.")
             Bullet("The Ordinary: start the toner at 2–3 times a week, patch test, don't combine it with other direct acids, and use sunscreen while using it and for a week after. FDA says the same about the sun for glycolic acid.")
             Text("What it can't promise", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-            Bullet("Nobody publishes an exact number of rest nights. The blank nights are a cautious choice by Mimi, not a medical standard.")
+            Bullet("Nobody publishes an exact number of rest nights. The blank nights are a cautious choice made here, not a medical standard.")
             Bullet("You never have to tick anything: a day you don't tick counts as followed. If you used something different, tap its code on that day in the Calendar and the routine carries on from what you used.")
             Bullet("It can't see your skin. If it feels sore, press on, or look red — skip the actives until it settles. Patch test anything new, follow each bottle's own directions, and ask a pharmacist or dermatologist if you're unsure. General information, not medical advice.")
         }
@@ -198,7 +198,7 @@ private fun WeatherCard(weather: WeatherStore) {
         val place = weather.place
         if (place == null) {
             Text(
-                "Tell Mimi your town and it will use the real UV forecast to pick the best evenings for glycolic. Until then it uses a seasonal estimate.",
+                "Add your town and the real UV forecast is used to pick the best evenings for glycolic. Until then a seasonal estimate is used.",
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(

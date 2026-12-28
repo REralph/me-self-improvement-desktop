@@ -38,7 +38,7 @@ internal enum class CardSettingsTab { SUPPLEMENTS, SKIN_CARE }
 
 /**
  * The settings window of the Supplements card and the Skin care card (PC1.17, 2026-11-26) — ONE window, opened by the same ⚙ button on either card ([CardSettingsButton]); the button that was a "+" on the
- * Supplements card and the gear that was only on the Skin care card are now this one. At the top, **how the two cards are shown**: always full size (no arrow), or minimised with the arrow that opens them.
+ * Supplements card and the gear that was only on the Skin care card are now this one. At the top, **how the Supplements card is shown**: always full size (no arrow), or minimised with the arrow that opens it (the Skin care card is a wheel round the day picked since 2026-12-13).
  * Then two parts, chosen by chips: **Supplements** — your choices (zinc every day, the magnesium tablets, the softgel days, the beef organ capsules), the supplements you added with a Remove for each, and
  * the button that adds one; **Skin care** — the products (take one off the plan or put it back, list one of your own). Hosted here is also the window that adds a supplement, so a card only has to say
  * "open it" ([open]) and where to start ([startTab]).
@@ -74,7 +74,7 @@ private fun CardSettingsDialog(startTab: CardSettingsTab, prefs: CardPrefsStore,
         title = { Text("⚙ Supplements and skin care") },
         text = {
             Column(modifier = Modifier.devRef("1.17", "Cards settings window", window = true).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("How the two cards are shown", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = colors.primary)
+                Text("How the Supplements card is shown", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = colors.primary)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = prefs.fullSize,
@@ -90,8 +90,8 @@ private fun CardSettingsDialog(startTab: CardSettingsTab, prefs: CardPrefsStore,
                     )
                 }
                 Text(
-                    if (prefs.fullSize) "Both cards always show everything in a full-size box, with no arrow."
-                    else "Both cards start as one small row each; the arrow on a card opens it up for that visit.",
+                    if (prefs.fullSize) "It always shows everything, with no arrow. (Skin care is a small wheel round the day picked.)"
+                    else "It starts as one small row; its arrow opens it up for that visit. (Skin care is a small wheel round the day picked.)",
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant,
                 )

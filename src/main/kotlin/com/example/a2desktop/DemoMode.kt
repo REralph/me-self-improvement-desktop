@@ -19,8 +19,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-// `Mimi.exe --demo` (from a terminal: `gradlew run --args=--demo`) opens the whole app filled with the invented sample data
-// in data/SampleData.kt and a pretend phone — for anyone without the Mimi phone app, such as someone trying the download
+// `ME.exe --demo` (from a terminal: `gradlew run --args=--demo`) opens the whole app filled with the invented sample data
+// in data/SampleData.kt and a pretend phone — for anyone without the ME phone app, such as someone trying the download
 // from GitHub. It reads and writes nothing in %APPDATA%\a2-desktop (only a crash would leave its usual crash.log entry):
 // every store is memory-only, the pretend pairing lives in a temporary folder deleted on exit, and anything that would be
 // sent to a phone just says that isn't available.
@@ -29,6 +29,18 @@ import kotlinx.serialization.json.Json
 internal const val DEMO_ARG = "--demo"
 
 internal fun isDemo(args: Array<String>): Boolean = args.any { it.equals(DEMO_ARG, ignoreCase = true) }
+
+/**
+ * `--practice`: what the installer runs once so that Java can keep the code a start needs ready for the next one (see
+ * scripts/class-cache.ps1). It is the demo — invented data, nothing read or saved — drawn far off the screen, and it
+ * closes itself after [PRACTICE_MILLIS].
+ */
+internal const val PRACTICE_ARG = "--practice"
+
+/** Long enough for everything a start shows to have been drawn, and for the little animations to have begun. */
+internal const val PRACTICE_MILLIS = 4_000L
+
+internal fun isPractice(args: Array<String>): Boolean = args.any { it.equals(PRACTICE_ARG, ignoreCase = true) }
 
 /** An address and pairing key that only ever reach [SamplePhone]: nothing is sent over the network. */
 internal const val SAMPLE_PHONE_ADDRESS = "192.168.1.23:47321"

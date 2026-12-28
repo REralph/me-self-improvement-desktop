@@ -1,8 +1,8 @@
-# Mimi desktop: user guide
+# ME desktop: user guide
 
 The detailed guide to every page. For an overview, see the [README](../README.md).
 
-Mimi desktop is a Windows companion to the Mimi phone app (Kotlin + Compose Desktop, same dark glass
+ME desktop is a Windows companion to the ME phone app (Kotlin + Compose Desktop, same dark glass
 look and Material 3 as the phone). It shows a **copy of the phone's data** — the phone is the source of
 truth. Everything is read-only here except what you do on purpose, and that is always sent to the
 phone, which checks it and does the saving itself: a dream you press **Save dream** on, a habit you
@@ -14,13 +14,13 @@ only the Phone page to connect one.
 - **Calendar** — month grid with your work times, each evening's skin-care product and the zinc days (faded for days still to come), today's cell in a glowing red neon frame, at 45% of its first brightness — half, then 10% lower (`ui/NeonFrame.kt`, one number `NEON_BRIGHTNESS` sets it; it replaces the lilac border the selected day has, so today shows as selected by its tint), in three columns: on the **left** the **Supplements** card (where you tick off what you've taken — by name and time of day, never how many) and, under it, the **Skin care** schedule (where you tick tonight off) — swapped round on 2026-11-21 —, in the middle the month grid — **a smooth scroll since 2026-11-21**, see "The scrolling month grid" below —, and on the **right**, from the top, the **Habits** information (the phone's exact numbers) and the **Tasks** card (the selected day — a table of what is on it, then its habits as emojis — and under it the Upcoming list, where events and tasks are listed, each with its emoji and a tick for done). Pick a day, tap a habit's emoji to record it on that day (tap again to clear), or press **Add task** for it. Click the month's name (or **Year**) for the **Month Overview** — the whole year as one table, see below
 - **Gym** — workout history with sets
 - **Dreams** — list + editor (drafts / saved) with Copy, Paste and Save dream (see below)
-- **Jobs** — the jobs you are applying for, in a table with where each one stands (applied, interview, offer, accepted, unsuccessful), worked out from your job folders and from the emails in your Gmail; a **Connect Gmail** button in its header (PC7.1) that says whether the mail is connected and to which address, and opens where you connect (robinson8@gmail.com). Lives on this PC only and needs no phone — see "Jobs" below
-- **Life** — 80 years as 960 monthly neon squares (date of birth comes from the phone). A month that is **done is a red neon frame with a red glow round a see-through blackish window with a small four-armed spiral in it, like a starry black hole** — and **no season colour behind it**, so the red stands alone on the black and the page's stars; one **still ahead is a white outline with a white glow round a blackish middle** (almost none of the season's colour shows inside it); the month you are in now is a red outline with a faint red fill over the same blackish middle. Behind and between the months not yet done runs a **background colour per season** — winter blue, spring green, summer gold, autumn rust, each 20% darker than it first was (UK meteorological seasons; a month takes the season of its middle day) — with a small key top-right, and the season is also named on the line that appears when you click a square. The grid zooms with the window — squares, rows and age labels grow when you make the window bigger and shrink when you make it smaller — and lays the 80 years out as four blocks of 20 (ages 0–19 | 20–39 | 40–59 | 60–79) in a wide window or two blocks of 40 in a tall narrow one, whichever makes the squares bigger
+- **Jobs** — the jobs you are applying for, in a table with where each one stands (applied, interview, offer, accepted, unsuccessful), worked out from your job folders and from the emails in your Gmail; a **Connect Gmail** button in its header (PC7.1) that says whether the mail is connected and to which address, and opens where you connect (user1@gmail.com). Lives on this PC only and needs no phone — see "Jobs" below
+- **Life** — 80 years as 960 monthly neon squares (date of birth comes from the phone). A month that is **done is a red neon frame with a soft red glow round a see-through blackish window with a small four-armed spiral in it, like a starry black hole** (a deeper, calmer red since 2026-12-15, with no pink or white in it) — and **no season colour behind it**, so the red stands alone on the black and the page's stars; one **still ahead is a flat square in its season's toned colour** (no glow and no white, 2026-12-15); the month you are in now is a red outline with a faint red fill over a blackish middle. Behind and between the months not yet done runs a **very dark band of the season's colour** — winter blue, spring green, summer gold, autumn rust (UK meteorological seasons; a month takes the season of its middle day) — with a small key top-right, and the season is also named on the line that appears when you click a square. The grid zooms with the window — squares, rows and age labels grow when you make the window bigger and shrink when you make it smaller — and lays the 80 years out as four blocks of 20 (ages 0–19 | 20–39 | 40–59 | 60–79) in a wide window or two blocks of 40 in a tall narrow one, whichever makes the squares bigger
 - **Phone** — pairing, connection status, what has been shared
-- **👾 countdown** (a button in the top bar — just the emoji, like the phone's — that shows and hides a card at the top of the Calendar's right-hand column, above Habits) — counts down to your next days off (Automatic), or to a date you press **on the main calendar** (Pick your own date arms it; only the time drops down in the card), at a time you type in a floating box or press on a round-key number pad; see "Day off countdown" below
+- **👾 countdown** (a button in the top bar — just the emoji, like the phone's — that shows and hides a card at the top of the Calendar's right-hand column, above Habits) — counts down to your next days off (Automatic), or to a date you press **on the main calendar** (Pick your own date arms it), at a time you type straight over the card's 🕒; see "Day off countdown" below
 
 ## Connect to your phone (once)
-1. Phone and PC on the same Wi-Fi, with the updated Mimi app on the phone.
+1. Phone and PC on the same Wi-Fi, with the updated ME app on the phone.
 2. On the PC: the **Phone** page shows a **QR code**.
 3. On the phone: ☰ menu → **Desktop link** → **Scan PC code**, and point it at the code.
 
@@ -38,7 +38,7 @@ all night on a phone that isn't there. **Sync now** is only there if you're impa
 A phone with its screen off can be asleep to the network: Android pauses its apps, and a knock on the door gets no answer. So the phone does
 not wait to be asked — **it tells the PC "I'm here"**:
 - **a short signed message** (`LinkHello`, a UDP datagram to port 47320 on this PC, which listens for it — `link/HelloListener.kt`) sent whenever the phone
-  **joins the Wi-Fi**, **wakes up** (screen on, unlocked), **opens Mimi**, brings its link up, and **every ~15 minutes** while it is on Wi-Fi (the phone's
+  **joins the Wi-Fi**, **wakes up** (screen on, unlocked), **opens ME**, brings its link up, and **every ~15 minutes** while it is on Wi-Fi (the phone's
   *Check in by itself* switch, which needs no notification). It goes to the PC the phone last synced with and to the whole of that network, and only when the
   phone is on the network that PC lives on — never on the office's or a café's Wi-Fi. It is signed with the pairing key, so nobody else can make one, and it
   holds nothing that identifies the phone from one message to the next.
@@ -48,15 +48,15 @@ not wait to be asked — **it tells the PC "I'm here"**:
   back, or it got a new address) and when it **wakes up from sleep** — and the quick looks then start again.
 - **Searching the whole network** for a phone that has moved (about 250 connections) is no longer done every few seconds: once as the app opens, when you press
   **Sync now** or one of the reasons above happens, and otherwise after 20 seconds, 1 minute, 5 minutes, 15 minutes and then every half hour.
-- **When it can't be reached, the Phone page says why**, from how the attempt failed: *refused* (the phone is on the network but Mimi's link isn't running on it —
-  open Mimi, or switch **Keep it on** on), *timed out* (asleep, or off this Wi-Fi), *no route* (no network) or *blocked on this PC* (Windows said "access
+- **When it can't be reached, the Phone page says why**, from how the attempt failed: *refused* (the phone is on the network but ME's link isn't running on it —
+  open ME, or switch **Keep it on** on), *timed out* (asleep, or off this Wi-Fi), *no route* (no network) or *blocked on this PC* (Windows said "access
   denied" at once, before anything was sent: a VPN's kill switch or a firewall — this is what Proton VPN does to the home network, and while it does the PC does not
   even search the network for the phone). The activity log (`%APPDATA%\a2-desktop\activity.log`) names the same kind in its `sync phone unreachable` lines
   (`[timed out]`, `[refused]`, `[no route]`, `[blocked on this PC]`), and notes `link look now` (and why) and `link hello from the phone`.
-- If port 47320 is taken (a second copy of Mimi) there is simply no listening in that copy; the first one hears the phone.
+- If port 47320 is taken (a second copy of ME) there is simply no listening in that copy; the first one hears the phone.
 
 **If the phone's address changes** (a router can give it a new one), the phone's hello tells the PC at once; otherwise the app notices the phone has gone from
-where it was, asks the other devices on this PC's own network whether a Mimi phone is there (see above for how rarely), and carries on with the new address. The
+where it was, asks the other devices on this PC's own network whether a ME phone is there (see above for how rarely), and carries on with the new address. The
 phone shows a short fingerprint of its key (never the key), so the app only ever sends its key to its own phone.
 
 **If the phone can't be reached** the Phone page says so, and says when **a VPN is running on this PC** — a VPN can stop the PC reaching
@@ -64,12 +64,38 @@ anything on the home network, and then nothing on the network (not even the rout
 connected: ping and TCP to the router both failed). Pause the VPN, or let it reach local devices — in Proton VPN that is **Settings → Connection →
 Advanced settings → Allow LAN connections** (a paid-plan setting, on by default; Proton's page: protonvpn.com/support/lan-connections) — and the
 connection comes back by itself: the PC **looks again the moment the VPN is switched off** (it checks the network adapters every 5 seconds). The
-phone's "I'm here" cannot get through a blocked home network either, so while the VPN blocks it nothing in either direction helps.
+phone's "I'm here" is a message that arrives *at* this PC, which a VPN does not block in the same way — and since 2026-12-07 the phone then **pushes** its data to
+the PC (next section), so the PC stays up to date even while the VPN blocks the connections the PC itself opens.
 
-On the phone, Desktop link stays on in the background without any notification (Android requires a background service to post one; Mimi's
+### The phone pushes its data here (2026-12-07)
+A VPN on this PC blocks the connections **the PC opens** to the phone ("blocked on this PC", above), but not the ones **the phone opens** to the PC. So when the
+phone has told the PC "I'm here" and the PC has not asked for the data within about 4 seconds (and has not asked in the last 30), **the phone sends its data to the PC itself**:
+- **The PC listens on TCP port 47331** (`link/PushListener.kt`, started with the app; if the port is taken the log says `push listener could not start` and everything else
+  works as before). The phone `POST`s `/v1/push` there with the same protection as every other link message: signed and encrypted with the pairing key, a 2-minute clock, no
+  replays, 10 wrong requests in a minute lock it for a minute — and the signature is checked **before** the body is read. Only home-network addresses are answered. The phone
+  first asks `GET /v1/ping` for the PC's key fingerprint, so it never sends a signature to a PC (or anything else) that holds another key.
+- **What travels:** the phone's data, which this PC then shows and caches exactly as if it had fetched it; and, in the answer, the **changes waiting for the phone** (events,
+  tasks, habits, skin care and supplement ticks made here while the phone couldn't be reached) — up to 25 at a time, oldest first. The phone makes each one exactly as it
+  would a change sent the usual way and says in its next message how each went: a change it made leaves the waiting list, one it refused leaves with a note on the Phone page
+  (as always). Up to 6 trips make one push; what is left goes at the next one. The order the changes were made in is kept.
+- **Never twice:** the changes handed over are **leased for 90 seconds** — this PC doesn't send them the usual way meanwhile, and no other push gets them. If the phone's
+  answer is lost they are offered again when the lease runs out (each kind of change does no harm done twice, and an added event/task carries its request number).
+- **The Phone page** says **Connected** (green) while the phone has pushed within the last 25 minutes, even though this PC can't open a connection itself, and says when the
+  data came and that *changes you make here reach the phone the next time it checks in, within a few minutes* (Reference number **PC6.2.4**). On the phone, the Desktop link
+  page says *Sent your data to your PC at …* (**0.22.3**).
+- **When the phone pushes:** right after it tells the PC it is here (ME opened, screen on, Wi-Fi joined, the ~15-minute check-in, the always-on service's 3–5-minute
+  heartbeat), never more than once every 20 seconds. If the PC has moved to another address the phone looks for it on its own network (not more than once in 10 minutes).
+- **The log:** `%APPDATA%\a2-desktop\activity.log` has `link push listener started`, `link phone pushed` (with `gave`, `answered`, `refused`) and `link push rejected` (with
+  the reason); `scripts\log-report.ps1` counts them in its *Phone link* section.
+- **What it does not do:** it can't make the PC reach the phone — **Save dream** and the one-time care merge still need the PC to open a connection, and **pairing** a new
+  phone still needs it too (or *Enter address and key*). Changes made here reach the phone at **its next push** — within seconds if ME is open or the screen comes on, otherwise
+  at the next check-in. Whether a given VPN lets the phone's connection **in** to this PC is the one thing that can only be confirmed by the first real push: if the Phone page
+  never says *Connected* while the VPN is on and the log has no `phone pushed`, switch on **Allow LAN connections** (above), which makes the PC's own connections work too.
+
+On the phone, Desktop link stays on in the background without any notification (Android requires a background service to post one; ME's
 is on a channel that is switched off, so nothing shows in the notification shade, the status bar or the lock screen). The Desktop link
 page has the switch **Keep it on**, on by default, and an **Allow in background** button so Android doesn't pause it while the screen
-is off. It starts when the Mimi app opens and again after the phone restarts. With the switch off **the link is up whenever Mimi is on
+is off. It starts when the ME app opens and again after the phone restarts. With the switch off **the link is up whenever ME is on
 the phone's screen (any page, since 2026-11-27) and for a few seconds at each check-in**; the PC only reaches the phone at other times through the
 phone's own "I'm here" (above). Two things on the phone's Desktop link page decide how reachable it is: **Keep it on** (the background service) and
 **Check in by itself** (the ~15-minute check-in, on by default); **Allow in background** (Android's battery allowance) makes both run on time with the screen off.
@@ -83,7 +109,7 @@ Stored on this PC in `%APPDATA%\a2-desktop`: the pairing, the last copy of the p
 phone, see below) — plain JSON, readable by your Windows user. "Forget" deletes them.
 
 **The Phone button** (top bar, every page; redesigned 2026-11-27 — see "The jelly phone" below): just the jelly phone, big, with **no word under it**, and its **own neon**: **green** while the phone answers; **yellow round its screen, with its aerial beating very slowly**, while the phone is paired but not answering (so a link that has gone quiet shows
-wherever you are, not only on the Phone page); the dull phone with no neon before any phone is paired. The Phone page says how many changes are waiting and, if the phone has been quiet a while, to open Mimi on it
+wherever you are, not only on the Phone page); the dull phone with no neon before any phone is paired. The Phone page says how many changes are waiting and, if the phone has been quiet a while, to open ME on it
 (same Wi-Fi as this PC).
 
 ### Changes made while the phone can't be reached
@@ -115,12 +141,13 @@ a few seconds — both set themselves from the internet.) The moment is only sen
 tell which change is later — update the phone app for that).
 
 ## Install and run
-**Normal use:** open **Mimi** from the shortcut on your Desktop (or the Start menu). It is a
-standalone program — no console, no Gradle — installed in `%LOCALAPPDATA%\Programs\Mimi`.
+**Normal use:** open **ME** from the shortcut on your Desktop (or the Start menu). It is a
+standalone program — no console, no Gradle — installed in `%LOCALAPPDATA%\Programs\ME`.
 
 **Install or update:** double-click `install.bat` in this folder. It builds the app, replaces the
 installed copy (closing it first if it's running) and refreshes the shortcuts. Your pairing and phone
-data are never touched. (`install.bat -NoBuild` reinstalls the last build without rebuilding.)
+data are never touched. (`install.bat -NoBuild` reinstalls the last build without rebuilding.) The last
+step takes about 15 seconds and gets ME ready to open quickly (see "ME opens a second sooner").
 
 **If something goes wrong:** every problem is written to `%APPDATA%\a2-desktop\crash.log`. If the
 app ever has to close it says so and shows that path. Send me that file.
@@ -148,11 +175,11 @@ app ever has to close it says so and shows that path. Send me that file.
 ## Habits, events and tasks from the desktop
 **Since 2026-11-26 the old Journal card is two cards.** The **Journal** (PC1.4; until 2026-11-21 it was called Tasks, which no longer fitted: it holds things tied to different dates) is now at the **top of the Calendar's LEFT column, above Supplements**, and holds
 the selected day only (the "Journal" header opens and closes it). The **Upcoming list** is its own card, **PC1.16, at the very top of the RIGHT column** — under the 👾 countdown card (PC1.14) when that is showing, above the Vitality card (PC1.15), with the **⏳ button** (PC1.4.13)
-in its top-right corner; the numbers inside it (1.4.7 the list, 1.4.7.n its rows, 1.4.14 the ⏳ window, 1.4.15 Undo) did not change. The **Habits** information card (PC1.6, the phone's exact numbers) is the last card in the right column, under Vitality. The Journal's part is the selected day — select a day in the Calendar and it shows, top to bottom:
-**Add task** at the left and the day's **date** at the right (PC1.4.2; "TODAY" under it when it is today); the **Habits** that can be recorded by hand, as just their emoji (the name appears when
+in its top-right corner; the numbers inside it (1.4.7 the list, 1.4.7.n its rows, 1.4.14 the ⏳ window, 1.4.15 Undo) did not change. The **Habits** information (PC1.6, the phone's exact numbers) was the last card in the right column, under Vitality — **since 2026-12-02 it is the top of the Vitality card itself** (see "Adding a task, the Habits section and two new habits (2026-12-02)" below). The Journal's part is the selected day — select a day in the Calendar (it is named above the column, PC1.19; the card's own date, PC1.4.2, and its **Add task** button, PC1.4.5, are retired) and it shows, top to bottom:
+the **Habits** that can be recorded by hand, as just their emoji (the name appears when
 the pointer rests on one); and, just below them, the **Recurring** row — see "The Recurring row and the Upcoming list" below. The table of everything on the day (PC1.4.6) that used to be here was removed on 2026-11-21 (see "What the Selected day card lists" below for what it was). Tap a habit to record it on that day on your phone, tap it again to clear it. Pick another day and the
-whole card changes with it, past or future. There is no streak line and no work-times line in it. **Add task** is the one button for
-adding (there used to be two, Add event and Add task): an emoji, a name, and how it repeats — *Doesn't repeat* (something to do once), or
+whole card changes with it, past or future. There is no streak line and no work-times line in it. **Add task** (now behind the **＋ of the To do card**, which asks "Event" or "Task") is the one form for
+adding a task: an emoji, a name, and how it repeats — *Doesn't repeat* (something to do once), or
 every N **days / weeks / months / years**, so "water change every 2 weeks" is one task — add it to that day and it joins the Upcoming list.
 (Events can no longer be *added* from the PC; the ones already on the phone still show, and can still be edited, deleted and marked done.)
 It goes to the phone, which checks it and writes it with the same code its own
@@ -270,7 +297,7 @@ is sent to the phone, and the title sent to the phone is exactly what you typed)
   "Haircut"). The choice belongs to the *title* — "Haircut", whatever the capitals — so it shows on every haircut, past and to
   come. A title you never gave an emoji but typed one into (such as "HairCut, 🐠🚰") shows those.
 - **On the Calendar** the day's events and tasks appear as emoji in the middle of its cell (up to three, then "+n"): **shaded**
-  while still to do (drawn at 33.6% strength, `SHADED_EMOJI` in `CalendarPage.kt`: it was 32%, raised 5%), **full colour** once done (an event the phone marks completed is full colour too). An event with no emoji
+  while still to do (drawn at 75% strength since 2026-12-22, `SHADED_EMOJI` in `CalendarPage.kt` and `SHADED_EMOJI_ALPHA` on the phone; before that 33.6%), **full colour** once done (an event the phone marks completed is full colour too). An event with no emoji
   keeps its small square marker. Repeating events and tasks show on every date they fall on (see above).
 - **In the Upcoming card** each item has its emoji (shaded until done), a tick, and a "＋" where it has none: tap the emoji to
   choose or change it. **The tick marks it done on the day selected on the Calendar** (today if that day is still to come) — so
@@ -293,11 +320,11 @@ in the title above it follows the scroll (it is the month most of the six rows i
 - **At rest it looks as it always did:** the first week of the month (the week with the 1st) at the top and six rows filling the height. The **‹ ›** arrows and **Today**
   scroll back to a month's resting place — a month or so smoothly, a long way at once — and Today also picks today. Every day is drawn at full brightness now: the days of the
   month before and after that used to be dimmed in the first and last rows are real days of their own months, and the line below says where one ends.
-- **The neon line** (a **white neon** at half brightness, the pale cold white of the glow round the boxes — it was electric blue from 2026-11-25 to 2026-11-26 and plain white before that; since 2026-11-25 its light fades away softly on both sides of a thin bright rim, like the glow round the other boxes, instead of in steps) marks where a **new month begins**: a neon staircase along the cell edges, since a week row usually holds the end of one month and the start of
+- **The neon line** (a **white neon** at half brightness, the pale cold white — it was electric blue from 2026-11-25 to 2026-11-26 and plain white before that; since 2026-12-08 it is **the phone's line**, a thin bright rim with a soft haze on both sides, and its ends join the upright lines either side of the grid — see "White neon lines instead of boxes" near the end) marks where a **new month begins**: a neon staircase along the cell edges, since a week row usually holds the end of one month and the start of
   the next. If the 1st is a Monday it is one straight line across the top of that row; otherwise it runs along the top of the new month's days (to the right of the 1st), down the
   edge between the last day of the old month and the 1st, and along the bottom of the old month's days (to its left). It scrolls with the weeks.
 - Everything in a day cell works wherever you scroll to: your work times, the evening code (the skin-care plan is worked out about three years ahead; further on there is no code),
-  zinc and amino-acid marks, events and tasks as emoji, habit dots — and a click picks the day. Today keeps its red neon frame.
+  zinc and amino-acid marks, events and tasks as emoji, the habits' neon lines — and a click picks the day. Today has a thin white neon frame (see "Today's light" near the end). *(Changed 2026-12-09: today has the white light of a pressed day instead of a frame — see the last section.)*
 - Tests: `MonthScrollTest` (which week is which row, the month in view, where a month begins in a week) and `MonthScrollUiTest` (the staircase pixels, one notch moving less than a
   row, the title following, Today and the arrows, every day at full brightness); the Calendar tests that click cells at their resting places still pass unchanged.
 
@@ -323,6 +350,8 @@ read shows no times rather than a wrong `OFF`.
 - *The sun decides the glycolic nights:* it is skipped the night before a shift that has you out between
   10:00 and 16:00 (including 30 minutes' travel each way) when tomorrow's UV is 3 or more, and also if
   tomorrow's work isn't known and the sun is strong. A day off, or a shift that misses the peak sun, is fine.
+- *A missed serum keeps its place* (2026-12-16): the serums still go round in order, and if you miss one it is the
+  next thing on, before the next glycolic night. The glycolic waits; the spacing stays the same.
 - *Sunscreen* isn't in your list, so the card only says when one would be worth it: the morning after
   glycolic and whenever UV is 3+ (glycolic raises sun sensitivity for up to a week — FDA).
 - *Where you see it:* every day on the Calendar from when the routine began carries a small coloured code
@@ -350,17 +379,19 @@ read shows no times rather than a wrong `OFF`.
   you want to keep (listed only, never scheduled), the weather setting, and the same scrolling evenings list (30 earlier days, today, the
   next 14) with the reason for each coming evening.
 
-**Weather / UV forecast (optional).** On the Skin care page, type your town and pick it from the matches. Then
+**Weather / UV forecast (optional).** On the Skin care page, type your town and pick it from the matches (until
+you do, the town set for the Kindle page is used). Then
 the plan uses the real daily UV forecast and highest temperature in °C for it (the last 14 days and up to 16
 ahead; refreshed when the app opens and every half hour if older than 3 hours) instead of a seasonal guess for
 the UK — and without a town there is no temperature, only "UV low (a guess)". This is one of **two** things in the
 app that use the internet (the other is the Jobs page's Gmail connection, below): the town name goes to Open-Meteo.com's search, then the town's coordinates
-(rounded to about a kilometre) to its forecast — no account, nothing else. Until you pick a town nothing is
-ever sent. "Use a different town / stop" forgets the town and the forecast. If the connection fails the last
+(rounded to about a kilometre) to its forecast — no account, nothing else. With no town here or on the Kindle page
+nothing is sent. "Use a different town / stop" forgets the town and the forecast, on the phone too. If the connection fails the last
 forecast is kept (and trusted for 48 hours), then the seasonal estimate. Weather data by Open-Meteo.com (CC BY 4.0).
 
 All of it is kept in `%APPDATA%\a2-desktop\skincare.json` (a copy of what the phone holds — see "Skin care and supplements on the phone" below) (ticks, newest 120 days, and your
-extra products) and `weather.json` (town + last forecast); none of it is sent to the phone. General
+extra products) and `weather.json` (town + last forecast). The phone is sent only the town (name and rounded
+position) and fetches the same forecast itself. General
 information, not medical advice.
 
 ### Choosing an evening's product
@@ -394,8 +425,8 @@ phone's Skin care card (same pencil) shows the same thing and each side sees the
   heavier night; without both exfoliants those nights are blank rest nights, and likewise without both serums; without the moisturiser it is just left off.
   Nothing already ticked or recorded is changed, and the pencil's list no longer offers an evening that needs a removed product. The Skin care page's
   "Your products" card stops listing it and says what was taken off (PC4.2.1).
-- **PC only:** the list of removed products is kept in `skincare-removed.json` beside the record, in a file of its own — the phone's skin-care record is untouched
-  and **the phone's own plan still has the product** (so the phone's card may still suggest it; the PC leaves it out).
+- **One list on both apps** (2026-12-16): the removed products are part of the record the phone keeps, so both plans leave them out. Ones removed on the PC before
+  are handed to the phone the first time it syncs (until then they wait in `skincare-removed.json`).
 - **Added by you** (in the same window): a name and what it is for, with a **Remove** — the same list as "Other products you have" on the Skin care page, and
   it is part of the record the phone keeps (so adding or removing needs the phone to be reachable; if it isn't, the window says so and nothing changes). They are
   **only listed** — the plan doesn't schedule them.
@@ -405,8 +436,8 @@ phone's Skin care card (same pencil) shows the same thing and each side sees the
   1.5.10.101… Remove for an added one, 1.5.10.31 / .32 / .33 the name box, the "what it's for" box and Add product, 1.5.10.99 Close; PC1.5.11.n the "!" on row n;
   PC1.5.12 its window (1.5.12.1 Close). The date column of the card's rows is a little narrower (78 dp) to make room for the "!".
 - Code: `logic/SkinProducts.kt` (which evenings can happen, what they become, the plan without a product — plain functions, `SkinProductsTest`), `SkinCareStore.retire /
-  restore / plan`, `ui/SkinCareDialogs.kt`, `ui/SkinProductInfo.kt` (the product texts, moved out of the Skin care page), `SkinCareItemsUiTest`. `SkinCare.kt` and
-  `CareState.kt` (shared with the phone) were not changed: a removed product is applied to the plan afterwards.
+  restore / plan`, `ui/SkinCareDialogs.kt`, `ui/SkinProductInfo.kt` (the product texts, moved out of the Skin care page), `SkinCareItemsUiTest`. A removed
+  product is applied to the plan afterwards (the planner itself is unchanged by it).
 
 ## Dreams: Copy, Paste, Save
 The three buttons sit side by side under the dream, as on the phone.
@@ -454,8 +485,8 @@ identical copies in the phone project's `care/` package; the interop test fails 
   can't be reached*) and goes to the phone when it answers — the later change wins, for each evening and supplement, whichever side made
   it. Only the one-time joining of the PC's earlier record needs the phone. If the phone answers but says no, the card says so and the tick
   is not made. With a phone app that doesn't keep the record yet, the cards keep their own record on this PC exactly as before.
-- **The sun** for the skin-care plan is the seasonal estimate on both. A forecast for a town (set on the PC's Skin care page) is still used
-  by the PC only — the two would plan differently once a town is set; syncing the town is not built.
+- **The sun** for the skin-care plan is the real forecast for the same town on both (2026-12-16): the PC passes its town to the phone, which fetches the
+  forecast itself. Without a town, or if a fetch is more than two days old, both use the seasonal estimate.
 
 ## Vitamins and supplements
 The **Supplements** card in the Calendar's left column, under the Journal card (the Skin care card is under it; they were the other way round until 2026-11-21) — it was called Vitamins until it came to hold
@@ -540,7 +571,7 @@ from the NHS and the sports-nutrition literature, not medical advice.
 
 ### On the Calendar's days
 Only the supplements that are **not every day** get a mark on the month grid's day cells, a small outlined chip
-in the lower-left corner, above the habit dots (the same idea as the skin-care letters at the lower right):
+in the lower-left corner (the same idea as the skin-care letters at the lower right):
 - **Zn** — a zinc day: **solid** once ticked, **faded** while it is still to come or today and not ticked yet, a little softer
   on a day from before ticking began (it counted as taken then), and **gone** from a day that passed with no tick. It starts as
   Monday, Wednesday and Friday (every day, from today on, if you switch "Zinc every day" on) and moves on from a dose that was missed.
@@ -556,13 +587,13 @@ The cell is skipped when it is too short or its work times take two lines.
 On the **Supplements** card (Calendar, left column):
 
 - **+ (top right of the card, PC1.8.6)** opens a window to add a vitamin or supplement by its **name** and **how much of it you take a day**. Type
-  a name (Mimi recognises 24 vitamins and minerals — C, E, B1/B2/B5/B6/B12, folic acid, biotin, iron, calcium, iodine, selenium, manganese,
-  chromium, beta-carotene, D, K, A, magnesium, zinc, copper, omega-3, creatine) or press a quick-add choice. Under **What Mimi works out**
+  a name (ME recognises 24 vitamins and minerals — C, E, B1/B2/B5/B6/B12, folic acid, biotin, iron, calcium, iodine, selenium, manganese,
+  chromium, beta-carotene, D, K, A, magnesium, zinc, copper, omega-3, creatine) or press a quick-add choice. Under **What ME works out**
   (PC1.8.9.6) it shows, before anything is added: how many doses (an amount over the most worth taking at once — vitamin C and calcium 500 mg —
   is split into two or three), **when** each dose goes (morning, midday, evening, around what is already in the day, keeping iron, calcium and
   zinc at different meals), whether to take it with food, and where the **day's total** stands against the NHS limit **with everything else
   you take counted in** (so zinc from a new supplement adds to the zinc tablet). You can choose the number of doses and the time yourself.
-  Something Mimi doesn't recognise is added with no limit to check, in the morning, at the amount you typed. Each dose gets its own tick
+  Something ME doesn't recognise is added with no limit to check, in the morning, at the amount you typed. Each dose gets its own tick
   (PC1.8.1.101, 102 …; a second dose PC1.8.1.101.1) and counts from the day it was added.
 - **Four starting entries** (two more on 2026-11-24, below) are quick-add choices and are put in your list by the app itself, once each, the first time a version that has them
   runs (an update that brings a new one adds just that one; move it with the ! popup, or remove it — a removed one stays removed):
@@ -579,13 +610,13 @@ On the **Supplements** card (Calendar, left column):
   4,000 IU softgel on softgel days — together they go over the NHS limits (B6 10 mg, zinc 25 mg, vitamin D 100 µg), which the card's red
   "Over the limit" line and the safety check under More now say.**
   - **Clove water** (morning) and **Chewed clove** (evening) — your home routine, so the card is now more than tablets: whole cloves left in a glass of **cold water
-    overnight** and drunk in the morning, and a clove **chewed in the evening**. You said you can take **up to three cloves a day** in all; Mimi doesn't split that
+    overnight** and drunk in the morning, and a clove **chewed in the evening**. You said you can take **up to three cloves a day** in all; ME doesn't split that
     for you or count it — **no limit exists to check cloves against, so nothing from them is in the safety check**, and the ! popups say the three-a-day is your own
     figure, not a published limit. Each has its tick and its ! like any other row. The popups also say what is and isn't known (traditional use; few human trials),
     that **eugenol can slow blood clotting** (ask a pharmacist or doctor first on a blood thinner or before surgery), to **keep to whole cloves** (clove oil and large
     amounts of powder can harm the liver) and to ask first if pregnant or breastfeeding.
   - **Chopped garlic** and **Cayenne powder** (2026-11-26) — each is its **own evening row** with its own tick and !, not part of the creatine's shot (you said they belong
-    on their own in the evening). Like the cloves they have no limit to check against, so **nothing from them is in the safety check** and Mimi sets no amount: start with
+    on their own in the evening). Like the cloves they have no limit to check against, so **nothing from them is in the safety check** and ME sets no amount: start with
     a pinch of cayenne, take the garlic as you normally do. The popups say what is and isn't known (garlic: a small, modest effect on blood pressure and cholesterol in
     trials; cayenne: a small effect on appetite and calories burned, uncertain), that chopped garlic should **stand about ten minutes** so its allicin forms, that **both can
     upset the stomach and worsen reflux or heartburn**, and to ask a pharmacist first on a **blood thinner** (and, for garlic, the HIV medicine saquinavir; for cayenne,
@@ -622,23 +653,23 @@ You asked for the supplements you add on the PC (Wellman, Clove water, Ashwagand
 - **The first time** a phone that keeps them is connected, this PC's own list is handed over: every supplement the phone does not have and every tick it does not hold is sent, once, after a copy of the file is kept (`my-supplements.json.before-phone`). If the phone says no (or the request can't be made) nothing is lost and the next contact starts again; the Supplements card then shows the reason in red. From then on the PC's list IS the phone's: one removed on the phone goes from the PC (and is not put back), one added on the phone shows here. The hand-over is remembered per phone (by its device name, in `my-supplements.json`), so a different phone that is paired later gets this list handed over rather than wiping it.
 - **A change made here is held on top of the phone's record** until the record shows it (or about a minute and a half has passed), so a record that was already on its way can't undo what you just did.
 - **Stays on the PC only:** your own "why I take it" notes, the "taken with" lines, the ! popups, and what an added supplement is made of for the safety check (a supplement added on the phone has no contents there, so it adds nothing to the check).
-- **An older phone app** doesn't announce the feature `supplements.added`, so the PC keeps its list to itself, exactly as before. **Install the new phone app and the hand-over happens at the next contact** (open Mimi on the PC with the phone on the same Wi-Fi).
+- **An older phone app** doesn't announce the feature `supplements.added`, so the PC keeps its list to itself, exactly as before. **Install the new phone app and the hand-over happens at the next contact** (open ME on the PC with the phone on the same Wi-Fi).
 - Code: `logic/AddedSupplements.kt` (a copy of the phone's `care/AddedSupplements.kt`), `CareState.kt` (both apps), `link/LinkProtocol.kt` (both), `data/CustomSupplementStore.kt` (`followPhone`, `applyRemote`) and `ui/App.kt`; on the phone `ui/calendar/CardSettingsDialog.kt` (`AddedSupplementsPart`), `CareCards.kt` and `SectionsContent.kt`. Tests: `AddedSupplementsTest`, `CustomSupplementSyncTest`, two end-to-end tests in `CalendarEditsUiTest`, `PhoneCalendarSectionsTest` (the +) and, on the phone, `AddedSupplementsPhoneTest`.
 
 ## The activity log and the error log
 
-Mimi keeps two plain-text logs, on this PC only, in `%APPDATA%\a2-desktop`, so that a problem in the packaged app (which has no console) and
+ME keeps two plain-text logs, on this PC only, in `%APPDATA%\a2-desktop`, so that a problem in the packaged app (which has no console) and
 the way the app is used can be looked at afterwards:
 
 - **`activity.log`** — one line per event: `2026-11-16T21:50:30.123 WARN sync phone unreachable: … waiting=2`. It records
-  - **starts and exits**, and whether the last run was **closed properly**: while Mimi runs there is a small `running.marker` file (kept
+  - **starts and exits**, and whether the last run was **closed properly**: while ME runs there is a small `running.marker` file (kept
     fresh every half minute); a normal exit deletes it, so a marker found at the next start means the last run ended some other way — a crash,
-    a freeze that was killed, the PC switched off — and the log says when the app was last seen alive. (`install.bat` closes Mimi on purpose and
+    a freeze that was killed, the PC switched off — and the log says when the app was last seen alive. (`install.bat` closes ME on purpose and
     clears the marker first, so updating is not reported as a crash.)
   - **freezes**: a watchdog asks the window's thread to answer once a second; if it hasn't for 3 seconds the log gets a `freeze` line with the
     top of that thread's stack (where it was stuck), another every 10 s while it lasts, and a `freeze-ended` line with the total.
-  - **a stuck exit** (2026-11-30): when Windows shuts down, restarts or logs off it tells Mimi to close; Mimi writes `exit clean`, and a small guard
-    thread then makes sure the program really ends — **3 seconds later at the most**. On 21 Nov, 22 Nov and 30 Nov Mimi had stayed running for a minute
+  - **a stuck exit** (2026-11-30): when Windows shuts down, restarts or logs off it tells ME to close; ME writes `exit clean`, and a small guard
+    thread then makes sure the program really ends — **3 seconds later at the most**. On 21 Nov, 22 Nov and 30 Nov ME had stayed running for a minute
     or two after `exit clean` (its window's thread stuck in a Windows call while the desktop was being taken down, and Java's own shutdown waiting on it),
     which made Windows wait for it ("this app is preventing shutdown") and, on 30 Nov, give the shutdown up after a minute. If the guard has to step in the log says
     `WARN exit still running after the shutdown hooks, ending it`, with the threads the exit was waiting on underneath. Code: `ExitGuard` in `diag/Diagnostics.kt`.
@@ -654,11 +685,11 @@ the way the app is used can be looked at afterwards:
 
 **Reading them:** `scripts\log-report.ps1` (`-Days 30` for longer) sums both up — runs and proper exits, errors by kind, freezes and where they
 stuck, how often the phone went away and why, the pages and features used (and the ones never opened), and how old the phone data is. It is
-run at the start of each new piece of work on Mimi, to see what stands out and what could be improved.
+run at the start of each new piece of work on ME, to see what stands out and what could be improved.
 
 ## The starry-snow background
 
-Behind every page of Mimi — on the PC and on the phone — **small stars and snow drift slowly across the black**, with a gentle sideways sway and a
+Behind every page of ME — on the PC and on the phone — **small stars and snow drift slowly across the black**, with a gentle sideways sway and a
 soft twinkle, each with a faint glow round it (the same pale, slightly cold white as the glow round the cards; it shows faintly through the glass
 cards too). It is deliberately slow: the quickest flake takes about half a minute to cross the screen, the little stars barely move.
 
@@ -676,8 +707,8 @@ cards too). It is deliberately slow: the quickest flake takes about half a minut
 
 ## Snowy-white glow around the boxes
 
-Every card (anything drawn with `GlassCard` / `GlassSurface`, on every page) has a soft **snowy-white neon glow on the OUTSIDE only** — the same
-kind of halo as the red neon on today's Calendar cell, but white, and the part that would fall inside the box is cut away so the card itself
+Every card (anything drawn with `GlassCard` / `GlassSurface`, on every page; since 2026-12-08 the Calendar's side sections are no longer cards) has a soft **snowy-white neon glow on the OUTSIDE only** — the same
+kind of halo as the neon on today's Calendar cell, but white, and the part that would fall inside the box is cut away so the card itself
 looks exactly as before. Its brightness is the one number `WHITE_GLOW_BRIGHTNESS` in `theme/Theme.kt` (0.25 = 25%; 0 turns it off; the glow is
 drawn at full strength into a layer shown at that fraction, like `NEON_BRIGHTNESS` for the red). The Calendar's day cells, the list rows on the Gym
 and Dreams pages and the buttons are not cards and have no glow. Tests: `WhiteGlowTest`.
@@ -716,10 +747,9 @@ dot" on the phone are not painted here either.
   evening). **A day with several habits is ONE tube, not one per habit:** its colour runs along the way round from the first habit's to the next's, each habit holding its own colour in the middle of its share and blending into the next over a stretch round where they meet (`yearTubeStops`, `YEAR_NEON_BLEND`) — there is
   no gap and no black line between them (the first version drew each habit its own tube with a dark gap in the middle). The colours are the habits' own and the layout is exactly as it was. It is ONE file carried by both apps (`ui/YearNeon.kt` on the PC, `ui/calendar/YearNeon.kt` on the phone — the interop
   test fails if the two drift), plain Compose drawing with no blur filters, so it looks the same on every phone. The numbers are white with a glow in their habit's colour, each in the middle of its habit's share of the width.
-  **The middle (2026-11-30, "the neon lights are looking good — add multiple lines inside each, or a slight, very transparent shade of the colour"):** the see-through middle now holds **a very faint wash of the habit's colour**
-  (`YEAR_NEON_TINT`, 9%, in every square on both apps — several habits run through it the same way as the tube) and, where the square is wide enough, **two thin neon lines at each end** (`YearMiddle`: `linesPerSide` 2, the first 5 dp in from the tube and
-  5.5 dp apart, 55% as bright as the tube with a white-hot hairline, in the colour of whichever habit is at their place). The lines never stand within 9.5 dp of the middle (that is the room a number takes), so **on the phone's narrow squares there are
-  none** — two bars either side of a digit looked like a pause button — and it gets the wash alone; the PC's wide squares get both. `yearLineOffsets(widthDp, middle)` says where they go (unit-tested); the look is one set of constants at the top of `YearNeon.kt`.
+  **Filled all the way (2026-12-08, "fill it up all the way… half one side and half the other side… even the middle section also has that neon effect"; both apps):** the see-through middle and the two thin lines at each end (the 2026-11-30 version) are gone. The whole square is
+  **filled with its habit's colour** (`YEAR_NEON_FILL`) and glows from its own middle (`YEAR_NEON_GLOW…`, an oval of light in the same colour). With two habits each takes **its own half**, with only a narrow blend where they meet (`YEAR_NEON_BLEND` 0.14), and each half has its own glow; with three,
+  thirds. The numbers are written twice over a dark shadow so they stay readable on the bright fill. The look is one set of constants at the top of `YearNeon.kt`.
 - **The small numbers — the phone's rule, for every habit (fixed 2026-11-29; before, the PC numbered only the streak habit's runs and printed a 1 the phone never does):** the **streak habit's last square of every run** shows
   how many days in a row that run lasted (the run's days before 1 January count too, so a streak from December that ends in March shows its whole length, and a run that carries on into the next year gets its number in that
   year); on **every other habit's square** the number is **how many days since that habit's previous time** (11 September to 26 October is 45), whatever other habits did in between. The very first time a habit was ever
@@ -746,9 +776,9 @@ Rejected, or renumbering it, keeps everything said about it. Nothing in your fol
 and the folder disagree the page says so ("Emails say unsuccessful — the folder isn't in 0. Rejected yet.") and leaves the moving to you.
 **Open jobs folder** opens it in Explorer.
 
-**One list, newest application first.** Whatever page is showing, Mimi looks at the jobs folder again every 5 seconds (nothing is
+**One list, newest application first.** Whatever page is showing, ME looks at the jobs folder again every 5 seconds (nothing is
 redrawn when nothing changed), so a job folder you add turns up on the Jobs page by itself, flagged **NEW** for three days. **There is one
-table, "Your jobs" (PC7.8)**, holding every folder in `1. Jobs Applying to now` *and* every application Mimi finds in your email that has no
+table, "Your jobs" (PC7.8)**, holding every folder in `1. Jobs Applying to now` *and* every application ME finds in your email that has no
 folder, **in the order you applied, the most recent first** — so job **1** is the newest and **the numbers move**: a job's number is its place in
 that list, so a newer application takes 1 and pushes the others down, and deleting a job closes the gap. *When* you applied is, in order of
 preference: the first email that says so (the earliest mail you sent about it, or the employer's first acknowledgement); failing that the
@@ -790,8 +820,8 @@ still scrolls while the button is held). A press anywhere else in a row (the sta
 the target, not just the little square. Ticked rows are tinted. As soon as something is ticked a **bar floats at the bottom of the page**
 (PC7.10) saying how many are selected, with **Mark as** *Applied / Interview / Offer / Accepted / Unsuccessful* (it lights that box on every ticked job), **Use what the emails say**
 (sends them back to the automatic status), **Delete** and **Clear** (unticks all, changing nothing). Pressing one acts on all the ticked jobs
-in a single step and unticks them. **Delete asks first**, in the bar itself ("Delete these N jobs from Mimi's list for good? Your folders are
-not touched." — **Yes, delete** / **Cancel**): it takes the jobs off Mimi's list **for good** — *Show N hidden* does not bring them back, their
+in a single step and unticks them. **Delete asks first**, in the bar itself ("Delete these N jobs from ME's list for good? Your folders are
+not touched." — **Yes, delete** / **Cancel**): it takes the jobs off ME's list **for good** — *Show N hidden* does not bring them back, their
 own status choice is forgotten — and **never touches a folder on disk**, so a job's folder is still there afterwards (to hide a job so that
 *Show hidden* can bring it back, use *Hide this job* in its ⋯ menu). A question asked about one selection is forgotten if you tick
 or untick anything else before answering. Only jobs you can see are ever changed: a status filter that hides a ticked job
@@ -800,12 +830,12 @@ kept (they are only for the moment); the statuses and hiding are, in `jobs.json`
 
 **Connect Gmail (a button in the Jobs header, not a tab).** The **Connect Gmail** button in the Jobs page header (PC7.1.1) belongs to Jobs, so it
 lives there and not in the top bar. It says whether the mail is connected at a glance — a grey dot and "Connect Gmail", or a green dot and
-"Connected · robinson8@gmail.com" ("Connected · 2 mailboxes" with more than one) — and opens the **Connect Gmail** view (PC8) in place of the
+"Connected · user1@gmail.com" ("Connected · 2 mailboxes" with more than one) — and opens the **Connect Gmail** view (PC8) in place of the
 table, with **← Back to Jobs** (or any tap in the top bar) to return. At the top of that view a banner says **Connected** (green dot, the
 address) or **Not connected** (grey dot, and what to do next); under it come the one-time setup until it is done, one card per mailbox (status,
 when it was last read, how many application emails are kept, and **Connect** / **Scan now** / **Disconnect** / **Remove**) and the box that adds
 another address. Pressing **Connect** opens your browser on Google's page; you sign in there as that address and press **Allow** — that last
-step can only be yours — and Mimi then reads the mail by itself. The key Google gives is kept, so Mimi stays connected between runs (until
+step can only be yours — and ME then reads the mail by itself. The key Google gives is kept, so ME stays connected between runs (until
 Google ends it — see the Testing note below).
 
 **Names, and the same job only once.** A job found only in your email is named by **its job title and nothing else** — never "Reed.co.uk —
@@ -824,26 +854,26 @@ when no third folder uses those words, is the same job — the row is named by t
 title of three words or more, or a generic word that several folders share ("technician"), never merges folders. Nothing in your folders is
 moved or renamed. All of this is worked out again from what is already kept, so no re-scan is needed when it changes.
 
-**Jobs found only in your email, and emails you delete.** An application Mimi finds in your email that no folder matches is a row of its
+**Jobs found only in your email, and emails you delete.** An application ME finds in your email that no folder matches is a row of its
 own in the same list (its line says "From the email of …"), numbered by when you applied like the rest. **Mass mail is ignored**: newsletters,
 notification digests, alumni mailings, job-alert digests and customer-support desks (judged by the sender's name and the first part of its
 domain, and the subject) can't create or change a job, whatever words they use — so a networking site's "interview tips" or a university's
-"shortlisted for awards" doesn't make a job. **An email you delete from Gmail takes its job with it**: on each scan, any email Mimi read earlier
+"shortlisted for awards" doesn't make a job. **An email you delete from Gmail takes its job with it**: on each scan, any email ME read earlier
 that Gmail no longer lists (inside the year it searches) is dropped, along with a job only it created, and the scan says "Dropped N you
 deleted from Gmail". An empty list, or one cut short at the limit, never deletes anything, and mail older than the search covers is kept.
 For something that isn't a job but slipped through, **Delete** it from the list as above.
 
-**The same mailbox in every spelling.** The first mailbox is `robinson8@gmail.com`; the same mailbox is recognised however Google spells it
+**The same mailbox in every spelling.** The first mailbox is `user1@gmail.com`; the same mailbox is recognised however Google spells it
 (`googlemail.com` for `gmail.com`, dots, `+tags`). The chips above the table filter it by status. **Scan all mail** reads every connected mailbox. The rules were written from
 typical UK employer and recruiter wording and first tested on invented emails; the first real scan (129 emails) then showed three more shapes to
 guard against, now covered — "Congratulations, you've *successfully* applied" is a receipt, not an offer; "shortlisted for awards" is not an
 interview; mass mail is ignored — so a real email may still be missed or mis-read, which is what the Why column, the stage boxes and Delete are for.
-**Gmail's reading allowance:** Google gives this project 6,000 units a minute per user and each email costs 5, so Mimi reads about ten a second,
+**Gmail's reading allowance:** Google gives this project 6,000 units a minute per user and each email costs 5, so ME reads about ten a second,
 waits and retries (20, 40, then 60 seconds, or whatever Google's *Retry-After* says) if Google says it has slowed it down — the progress line
 can sit still for up to two minutes meanwhile — and if a pass is still cut short, keeps what it read and tells you.
 
 **Connecting Gmail (once).** Read-only: the app asks Google for the single permission `gmail.readonly`, so it can read mail but not send,
-delete or change any. It uses Google's own "installed app" sign-in — the browser opens Google's page, you sign in *there* (Mimi never sees
+delete or change any. It uses Google's own "installed app" sign-in — the browser opens Google's page, you sign in *there* (ME never sees
 the password) and agree, and Google hands a one-time code to a tiny listener the app runs on this PC for a minute (127.0.0.1 only, protected
 with PKCE and a random state; an answer that isn't the one asked for, or that signs in as a different address, is refused). For that Google
 needs a "client file" made in your own Google Cloud project; the page walks through it with buttons that open each Google page: create a
@@ -930,7 +960,7 @@ bigger (lift 3 → 4 dp, growth 5% → 7%) and the rise **much slower**.
   **1 second** (`SELECT_MS`; it was 420 ms) with an even, gentle S-shaped easing (slow start, slow end: `SELECT_EASING`). Press another day and the first one **goes back down** the same way (the light sinks and fades, the box lowers) while the new one rises. A day that is already selected when the grid appears (today, when the app opens)
   simply is risen, with no animation.
 - **Today and the selected day together.** Today keeps its frame (thin white line with habit colours, red without) — when it is also the selected day it is risen and lit as well. The habit lines inside a cell are no longer moved in for the selected
-  day (it has no border now); on today's white frame they still sit 2 dp in.
+  day (it has no border now); on today's white frame they still sit 2 dp in. *(Changed 2026-12-09: today's frame is gone — today is lit like a pressed day and its habit lines sit where every day's do.)*
 - **One file on both apps:** `SelectedDay.kt` (desktop: `ui/`; phone: `ui/theme/`), identical but for the package line — `SelectedDayParityTest` fails if the two ever differ (and draws the phone's copy at a phone cell's size). It is plain Compose drawing (no
   blur): a `selectedDay(selected, corner)` modifier that sets a `zIndex`, a `graphicsLayer` (the lift and the growth) and a `drawBehind` (the light), put FIRST on the cell so everything on it rises with it. The halo is ten faint white strokes on the cell's edge
   (`SELECT_HALO_LAYERS`, widths as fractions of the cell's shorter side, so a small phone cell gets a small glow and a big desktop one a big glow); the oval is a radial gradient squashed by a transform; both are drawn with the cell's own shape cut out
@@ -990,13 +1020,13 @@ Seen only in the headless pictures (`build/test-shots/phone_month_scroll_*.png`)
 
 ## The 👾 moves to the Habits card (2026-11-29)
 
-**Where it is.** The 👾 is no longer a button in the top bar (**PC0.5 is retired**, never reused). It is a small **chip at the right of the Habits card's title** (**PC1.6.1**): the emoji with **the time left in small type beside it** — `42h 30m`, `42m`
-when it is under an hour, `now`, or `passed` for a picked moment that has gone by. Pressing it shows and hides the countdown card (PC1.14) above; while the card is showing the chip is lit in the countdown's green. The countdown card's own headline is smaller
+**Where it is.** The 👾 is no longer a button in the top bar (**PC0.5 is retired**, never reused). It is a small **chip at the right of the Habits card's title** (**PC1.6.1**): the emoji with **the time left in small type beside it** — `1mo 26d 6h` (a month or more away), `26d 6h 49m` (under a month), `17h 05m` (under a day), `42m`
+when it is under an hour, `now`, or `passed` for a picked moment that has gone by (**changed 2026-12-06**, see "Day off countdown" below: it used to count in hours, `42h 30m`). Pressing it shows and hides the countdown card (PC1.14) above. **While the card is showing, the chip is lit by a soft purple glow behind the 👾 and nothing else** (changed 2026-12-01: it used to have a green box and a green outline round it — "the emoji has a circle around it when it's turned on, remove this"; the glow is the phone's own purple, the same numbers). The countdown card's own headline is smaller
 too (20 sp, it was 30; "I don't need it to be that big in the text").
 
-**The 👾 flies to the day.** While the card is showing, the day it counts to has **the 👾 in the middle of its cell** (**PC1.2.2**) and a **green neon ring** round the cell that slowly breathes. When you open the card — or the day changes — **the 👾 takes off from its chip on the Habits card
+**The 👾 flies to the day.** While the card is showing, the day it counts to has **the 👾 in the middle of its cell** (**PC1.2.2**) and a **green neon ring** round the cell that slowly breathes. When you open the card — or the day changes — **the 👾 takes off from its chip on the Habits card *(Changed 2026-12-09: no green ring any more — the day is lit purple inside and the 👾 glows purple; see the last section.)*
 and flies across to the day** (**PC1.2.3** while it is in the air: an arc, with a soft green glow, a little bigger half way, about 0.85 seconds), then pops into the cell and stays, so the eye is taken straight to it. The cell's own 👾 waits until it has landed, so there is only ever one.
-On **Automatic** it is the first day of your next days off; with **Pick your own date** it is the day you press — it flies there again, and the time left on top changes at once. When the target changes because of the card (Automatic, the card being opened) the month grid **scrolls to it**, so you can always see where it is; a day you press on the grid yourself needs no scrolling, and when Mimi starts with the
+On **Automatic** it is the first day of your next days off; with **Pick your own date** it is the day you press — it flies there again, and the time left on top changes at once. When the target changes because of the card (Automatic, the card being opened) the month grid **scrolls to it**, so you can always see where it is; a day you press on the grid yourself needs no scrolling, and when ME starts with the
 card already showing the grid stays on the month it opened on (the 👾 is there if its day is in view). Today keeps its own frame, so the 👾 alone marks it.
 
 **Hover to preview.** While **Pick your own date** has the calendar armed, holding the pointer over any day shows **the time left to that day** — on the chip and on the card, a little dimmer — and when the pointer leaves, it goes back to the real target.
@@ -1018,23 +1048,23 @@ at about 80% and fading away beyond that, so you can see which month you are in 
 
 ## The care day starts at 03:00, not midnight (2026-11-29, both apps)
 
-The Supplements card, the Skin care card, the Kindle page and "Ask Mimi" all work on the **care day**: the date of the moment three hours ago. So at 00:30 they are still on **yesterday evening** (you have not gone to bed yet), and at 03:00 they move on to the new day. The day
+The Supplements card, the Skin care card, the Kindle page and "Ask ME" all work on the **care day**: the date of the moment three hours ago. So at 00:30 they are still on **yesterday evening** (you have not gone to bed yet), and at 03:00 they move on to the new day. The day
 selected moves on by itself at 03:00 **if it was the care day** — a day you picked by hand stays. The **Today** button takes the cards to the care day. The calendar's own **today** (the red/white frame, the month grid, the title) still changes at midnight. (This is meant to cure the
-evening supplements and skin care that showed blank after a late night: the likeliest cause was Mimi restarting after midnight and opening on the new date, with nothing ticked on it yet. I could not prove that from the data — no ticks were stored for 27 or 28 November.)
+evening supplements and skin care that showed blank after a late night: the likeliest cause was ME restarting after midnight and opening on the new date, with nothing ticked on it yet. I could not prove that from the data — no ticks were stored for 27 or 28 November.)
 
 ## Morning shot, Clove and Garlic (2026-11-29, both apps — Clove and Garlic synced the same evening)
 
 **Creatine is now the Morning shot** — one row with one tick in the Morning group — and it says what it is a mixture of on a second line: **"Mix: creatine, apple cider vinegar, turmeric, cayenne powder"**. The cayenne powder no longer has an evening row of its own (it is in the shot;
-the one-off tidy removes the row and its ticks the first time the new Mimi starts). On the desktop the old **Chewed clove** is now just **Clove** and **Chopped garlic** just **Garlic** (their ticks stay). The Morning shot, with its mix line, **is on the phone** (shared code). Points and notes follow the new name ("Morning shot" is worth the creatine's old 3).
+the one-off tidy removes the row and its ticks the first time the new ME starts). On the desktop the old **Chewed clove** is now just **Clove** and **Chopped garlic** just **Garlic** (their ticks stay). The Morning shot, with its mix line, **is on the phone** (shared code). Points and notes follow the new name ("Morning shot" is worth the creatine's old 3).
 
 **Clove and Garlic are on the phone too (2026-11-29, "sync the clove and garlic to the phone too").** They stopped being "added by hand" entries that only this PC knew and became **real supplements both apps keep** (`Supplement.CLOVE`, `Supplement.GARLIC` in the shared
 `Supplements.kt`), each an every-evening tick in the Evening group on both cards, counted for nothing in the safety check, with the "!" popup on the PC. They are on the card **only from the day they were begun** — the day each was added here —
 and not before, so the days before have nothing on them (this is `VitaminSettings.began`, kept in the care record on the phone; the "vit.begin" command sets it, the phone answers with its record). **The hand-over happens by itself** the first time a phone that has this version is
 connected: the PC begins each in the record, ticks across every day you had ticked it, moves its "!" note, and only then takes the hand-added entry away (`data/PromoteSupplements.kt`; every step sets rather than flips, so a half-finished hand-over just carries on). Until then — an older phone app throws away a
 supplement it doesn't know — the hand-added Clove and Garlic stay exactly as they were; the phone announces the new ability with the feature name `supplements.begun`. They are no longer put in on a first run or offered by the "+" button.
-**Clove water, Ashwagandha and Wellman are still desktop-only** (say so if you want them synced too). The phone's Ask Mimi understands "I took my clove" and "garlic done" (but "clove water" is not the clove).
+**Clove water, Ashwagandha and Wellman are still desktop-only** (say so if you want them synced too). The phone's Ask ME understands "I took my clove" and "garlic done" (but "clove water" is not the clove).
 
-## Skin care: the day before, the date, and rest nights (2026-11-29, both apps)
+## Skin care: the day before, the date, and rest nights (2026-11-29, both apps) — *the "day before" line and "Today 28 Nov" were replaced on 2026-12-09, see the last section; the rest-night rule below still holds*
 
 - **The date beside Today.** The row for the care day says `Today 28 Nov` (a fixed-width date column), and each evening has a small line under its name saying **what you used the day before** — `Day before: Niacinamide` — or, on a rest night, `Rest day · day before: …`. If the day before was skipped it just says `rest`.
 - **A past evening you never ticked is a rest night.** It never says "missed": it reads as a quiet **rest** (the planner already worked it that way — an unticked evening counts as not done and the next evenings are planned round it). The tick is still there, so ticking it late brings the product back and
@@ -1053,7 +1083,27 @@ The neon lines in a day's cell now have a thin **whiter, hotter core** down the 
 
 New: **PC1.8.1.11 / PC1.8.1.12** (the Clove and Garlic ticks; with their "!" 1.8.7.n, points 1.8.14.n and strip names 1.8.13.n for n = 11, 12), **PC1.6.1** (the 👾 chip), **PC1.2.2** (the 👾 on the grid), **PC1.2.3** (the 👾 in the air, only while it flies), **PC1.14.16** (the time button), **PC1.18** (the month wheel), **PC1.5.15.n** (the skin care note line), phone **0.3.4** (chip), **0.1.11** (the 👾 in the air) and **0.23.10** (skin note). Retired and never to be reused: **PC0.5** (top-bar 👾), **PC1.14.14** (the hint line), phone **0.1.8** (the top-row 👾).
 
-## Day off countdown (the 👾 chip on Habits and the card above it)
+## Day off countdown (the 👾 beside the Phone and the card)
+
+**2026-12-07: the 👾 chip on the Habits section is gone** (desktop PC1.6.1 and phone 0.3.4 are retired): the 👾 beside the Phone is the only button, and the flying 👾 takes off from it. What follows about "the small chip" is history.
+
+**2026-12-06: the time left is said in months, then days (both apps).** The 👾 used to count in hours however far away the date was (a date picked in February read "1374 hours 49 minutes"). It now says it the way you would:
+
+| How far away | The big line (the card, and the phone's 👾 drop-down) | The small chip (PC1.6.1 on the Habits card; phone 0.3.4) |
+|---|---|---|
+| a month or more | **1 month 26 days 6 hours 49 minutes** | `1mo 26d 6h` |
+| under a month | **26 days 6 hours 49 minutes** | `26d 6h 49m` |
+| under a day | **17 hours 5 minutes** | `17h 05m` |
+| under an hour | **42 minutes** | `42m` |
+| it has come | **Now** | `now` |
+
+- **The digit limits you asked for hold by themselves:** a date can be picked three years ahead, so the **months are at most 36 (two digits)**, the **days at most 31 once months are counted (so never more than three digits; before months were counted a far date could have needed all three)**, and the **minutes are always 0–59 (two digits; the chip keeps the nought, `17h 05m`)**. A unit that is zero is left out of the big line ("3 days 2 hours"); the chip always shows its three biggest units so it keeps its shape (the chip in month mode drops the minutes to stay short — the card says them).
+- **A month is a calendar month** (6 December to 6 January is one month whatever the days between); what is left after the whole months is counted in real time, as it always was, so the clock change still shows (Saturday noon to Monday noon over the clocks going forward is "1 day 23 hours"). The hours are not rounded: the minutes are still rounded up, so it reaches "Now" only when the moment arrives.
+- **The big line stays on one line:** a long one ("1 month 26 days 6 hours 49 minutes", 35 characters) is set at **16 sp** instead of 20 so it never wraps (**PC1.14.1**; the size changes only when the words are longer than 28 characters). The chip stays one small piece beside the Habits title.
+- **The phone** says it with the very same file (`TimeLeft.kt`, identical on both apps apart from its package line; `PhoneTimeLeftTest` fails if the two ever drift and compares both over 3,700 moments across three years). Its second line, **"N hours M minutes"** (the total, as before), stays — it is the real hours on the clock and shows whenever a month or a day or more is left (so also for an exact month and a few hours).
+- Tests: `TimeLeftTest` (10: the split, the words, the chip, whole months, rounding, the clock change, a three-year sweep that holds the digit limits), `DayOffCountdownTest` (both apps), `PhoneTimeLeftTest` (parity), `DayOffCardUiTest` (a date months away keeps the chip small and the big line on one line).
+
+**2026-12-02: the 👾 is back at the top, beside the Phone, on both apps** ("the emoji on the desktop for the hours and minutes is not there — the alien should be beside the phone, just how it is on the phone app"). On the PC it is **PC0.11**, right after the jelly phone and before Settings: just the alien, no circle; while the countdown card is showing it is lit by a **soft purple glow** and nothing else (the same glow as the chip's). It shows and hides the card; from another page it goes to the Calendar with the card showing; when it opens the card, **the 👾 flies to the day from there**. On the phone it is back beside the jelly phone at the right of the Calendar's top row (**0.1.12**, the same look; the section drops down under that row). The chip on the Habits section stays as well — it is the one that says the time left. PC0.5 and phone 0.1.8, the first top-bar 👾s, stay retired.
 
 **2026-11-29: the 👾 is no longer a button in the top bar (PC0.5 is retired).** It is a small **chip on the Habits card** (PC1.6.1) — see "The 👾 moves to the Habits card" above for the chip, the 👾 that lands on the day, the hover preview and the small time button.
 Everything below still describes the card itself, except where it mentions the top-bar button, the hint line (gone) and the time box dropping down by itself (it now comes with its own button).
@@ -1061,14 +1111,16 @@ Everything below still describes the card itself, except where it mentions the t
 The old top-bar **👾** button was **just the emoji**, like the phone's — lit
 while the card was showing (until 2026-11-19 it also showed the hours and minutes under the emoji, e.g. `42h 30m`; that is gone, the card says it).
 The **👾 card** sits at the very top of the Calendar's right-hand column, **above the Upcoming card** (PC1.16) and the others (PC1.14). Since 2026-11-20 it is just **the time left**
-in words (**42 hours 30 minutes**, "until Friday 13 November at 08:30") and **two buttons** under it: **👾 Automatic** and **📅 Pick your own date**. The
+in words (**1 day 18 hours 30 minutes**, "until Friday 13 November at 08:30" — before 2026-12-06 this said **42 hours 30 minutes**) and **two buttons** under it: **👾 Automatic** and **📅 Pick your own date**. **Since 2026-12-01 it opens with the phone's own first line** (**PC1.14.17**),
+small and quiet, starting with the **👾**: **"Your next days off, from your work times"**, **"The date you picked"**, or — when the work times have no day off to count to — **"No days off found in your work times, so counting to Sunday"**
+(the same three sentences as the phone's card; the second note that used to say so under the countdown is gone, the line says it; "Today is a day off too" is still a note under it). The
 button that matches how it is counting is lit in green (Automatic until you pick a date). **Pick your own date** (changed 2026-11-26) **no longer drops a calendar down**:
 it **arms the main calendar** — the page's subtitle says "Press the day for your countdown" and the card shows "← Press a day on the calendar" — so you scroll the month grid as you always do and
 **press the day**; that day is the date (at the time already set, today or later; a day that has gone is only looked at), the **hours and minutes on top change at once**, and **only the time drops down**
 in the card. **The calendar stays armed** (changed 2026-11-27 — before, it disarmed after one day and every new date meant pressing Pick your own date again): the hint now says "← Press another day to change it", and
 **every day you press is the new date, instantly**, until you press **Pick your own date** again (it stops picking but **keeps the date**), press **Automatic** or close the card. (Everything below the card moves down with it.)
 **Automatic** goes back to counting to your next days off and puts the drop-down away; closing the card puts the arming away too.
-The card is showing when Mimi starts; the ✕ in its corner, or the 👾 button, hides it, and the button shows it again (from another page the button takes
+The card is showing when ME starts; the ✕ in its corner, or the 👾 button, hides it, and the button shows it again (from another page the button takes
 you to the Calendar with the card showing).
 (Until 2026-11-18 this was a little panel sliding up from the bottom-right corner, with a time box and a "Pick my own date and time" pop-up; until
 2026-11-19, four neon wheels — date, month, hour, minute — stood where the calendar is now; until 2026-11-20 it had a title, a month calendar, "Choose the
@@ -1079,7 +1131,7 @@ day" / "Choose the time" headings and hour and minute wheels. All of those are g
   day's work (the same idea as "On my first day off" in Smart days). If you are already on a day off, it says so and counts to the next
   run rather than to tomorrow. A day the phone never read is not a day off.
 - **No day off to count to → Sunday:** if the phone hasn't sent any work times yet, or none of the days they cover starts a run of days off,
-  it counts to the **next Sunday** at the same time instead — and says so under the countdown ("No day off found in the work times Mimi has,
+  it counts to the **next Sunday** at the same time instead — and says so under the countdown ("No day off found in the work times ME has,
   so this counts to Sunday.").
 - **The calendar is the main one** (it was the card's own drop-down of three rows of weeks, PC1.14.7, until 2026-11-26 — that number is retired). **Press Pick your own date**, then **scroll the month grid** (the mouse wheel,
   the arrows, Today — nothing changes about it) and **press a day**: it keeps all its work times, emoji and habit neon, and the day you press is also the one the page shows.
@@ -1092,19 +1144,21 @@ day" / "Choose the time" headings and hour and minute wheels. All of those are g
   **7 8 9 / 4 5 6 / 1 2 3 / ← 0 ✓**. Press the digits to type the time (the same rules as the keyboard: a whole time is used at once, the next digit
   after a whole time starts a new one), **←** takes the last digit off, **✓** (green) uses a short time like 17. The dot key puts it away again; it glows green while the pad is down. Numbers and signs only, no words. (If you meant the
   other layout — 1 2 3 on top, like a phone — it is one line, `KEYPAD_DIGIT_ROWS` in `logic/ClockEntry.kt`.)
-- **What it does:** pressing a day on the armed calendar **picks that date** (at the time in the box). A picked moment that has gone by says "That time has passed". **Automatic**
+- **What it does:** pressing a day on the armed calendar **picks that date** (at the time in the box). **A picked moment that has gone by is let go (2026-12-02)**: within a few seconds the countdown goes back to your next days off by itself, as if Automatic had been pressed
+  (before, the card sat at "That time has passed" — no hours and minutes, no 👾 on the calendar — until Automatic was pressed; a date picked on 27 November did exactly that after 30 November 07:00, which is what "the hours and minutes aren't the same
+  as on the phone, and the emoji is missing" turned out to be). The phone does the same. **Automatic**
   forgets the picked date (the time of day stays) and puts the drop-down away. What you choose is kept in `day-off-timer.json` in `%APPDATA%\a2-desktop`.
   The **phone's 👾 drop-down is unchanged** (its own month calendar with arrows and the same kind of time box); its day cells are the very same code
   (`ui/DayOffCalendar.kt`).
 - **Rounding:** the minutes are rounded up (4 h 19 min 58 s reads "4 hours 20 minutes"), so it reaches "Now" only when the moment
   arrives, and it allows for the clocks going forward and back.
-- Reference numbers: PC0.5 the button; PC1.14 the card — PC1.14.1 the time left, PC1.14.8 Automatic, PC1.14.9 Pick your own date, PC1.14.14 the "Press a day" hint,
+- Reference numbers: PC0.5 the button; PC1.14 the card — PC1.14.1 the time left, PC1.14.17 its first line (the 👾 and where the date comes from, 2026-12-01), PC1.14.8 Automatic, PC1.14.9 Pick your own date, PC1.14.14 the "Press a day" hint,
   PC1.14.10 the time box, PC1.14.11 the round pad key, PC1.14.12 the number pad with PC1.14.12.n its keys (n = the digit, 10 = ←, 11 = ✓), PC1.14.13 the
   ✕. Retired, never reused: the old PC0.6 and its sub-numbers, PC1.14.2 (date wheel), PC1.14.3 (month wheel), PC1.14.4 (hour wheel), PC1.14.5 (minute
   wheel), PC1.14.6 (Use automatic) and PC1.14.7 (the card's own calendar).
 
 This is the automatic version of the separate "Time Until" desktop app (`Desktop\TimeUntil`, which counts down to any time you say or
-type). That app isn't part of Mimi and was left as it was; the card has no voice input.
+type). That app isn't part of ME and was left as it was; the card has no voice input.
 
 The calendar's day cell is a file shared with the phone (`ui/DayOffCalendar.kt`; `NeonWheelParityTest` fails if the two copies ever differ). The neon wheels
 (`ui/NeonWheelPicker.kt`, also shared) are no longer used by either app — `NeonTimePicker` and `NeonDayOffPicker` are still in the file, unused.
@@ -1120,7 +1174,7 @@ what is kept, following the clock).
 ## The Vitality card (2026-11-25)
 
 A card in the **Calendar's right-hand column** (PC1.15, under the Upcoming card, above Habits — and under the 👾 card when that is open): a **companion emoji** whose mood shows how well
-the last week's vitamins have gone, and a **60-day record** of what was taken and what was missed. It is a personal motivator with Mimi's own scoring, **not a medical
+the last week's vitamins have gone, and a **60-day record** of what was taken and what was missed. It is a personal motivator with ME's own scoring, **not a medical
 measure**. Desktop only (nothing goes to the phone).
 
 - **How a day scores (0–100) — the points (2026-11-25, second version):** **every day is worth 100 points, shared out between what was on it.** The shares are
@@ -1137,8 +1191,11 @@ measure**. Desktop only (nothing goes to the phone).
     been done *or can still be done*, so it doesn't start the morning at zero: a dose or the evening's skin care only counts against today once the day is over / it is marked not done.
 - **Where I'm low (PC1.15.15, 2026-11-26):** at the end of the card, **each section that has been running low over the last 30 days, with the numbers and how being low on it could be affecting you** — a red title per
   section, then each item under it with a grey **↳** line saying what it is for / what missing it can do:
-  - **💊 Vitamins & supplements, one by one** — any dose **taken on fewer than 70% of its days** (once at least 4 days were counted), worst first, e.g. "Zinc — taken 9 of 30 days (30%)  ↳ Helps your immune system,
+  - **💊 Vitamins & supplements, one by one** — any dose **taken on fewer than 7 days in 10** (once at least 4 days were counted), worst first, e.g. "Zinc — taken 9 of 30 days  ↳ Helps your immune system,
     wound and skin healing… low intake can mean more colds and slower healing". Every built-in supplement and the ones you added (Wellman, ashwagandha, vitamin C, clove…) has its own words; anything else points to the **!**.
+    **2026-12-07: no percentage in this part, on either app** ("when it comes to supplement parts, remove the percentage… like an out-of number, a hundred per day or something, make it make sense"). The section's line is now **the points the vitamins part earned a day, out of the 50 it is worth**
+    (a day is 100 points: vitamins 50, skin 30, repeating things 20), e.g. **"31 of 50 points a day"** — the average over the last 30 days that were settled (each dose counts for what the Supplements card gave it, a miss the allowance forgave counts as taken, and a dose still to take today is left out
+    rather than lifting it); each supplement keeps its plain count ("taken 9 of 30 days"), without a "(30%)" after it. (The 🧴 Skin care line below still says "(50%)" — only the supplement part was changed.)
   - **🧴 Skin care** (under 70% of evenings done), **🔁 Upkeep** (the recurring things that are overdue now — water change, bed cover, haircut each say what neglecting it does), **🏋 Gym** (no gym day in the last 7)
     and **💥 Bad habits** (logged twice or more in 30 days; smoking, alcohol and takeaways each have their own line, any other says it costs 15 points a day).
   - **The gym and the habits come from the phone**: when the phone's last data is more than a day old they can't be judged, and the section says so ("…whose last data is 8 days old") instead of guessing.
@@ -1169,7 +1226,7 @@ measure**. Desktop only (nothing goes to the phone).
   **Point at a square** to read that day (score, then a line for the vitamins, the skin care and each recurring thing with the points it gave — "+41 of 62" — what was missed or excused, the bad habits, the power-up) and **press it** to show that day on the Calendar.
   Under it: **"N blue days"** and a thin bar towards 60 — **the goal is as many blue days as you can in the 60** — plus the run of blue days in a row, and **"Skipped most"**, the doses missed
   most often over the 60 days.
-- **The arrow ▴/▾ (PC1.15.7)** folds the card down to a single line (the face, the score and the blue-day count) so the Habits card comes back up the page; it stays folded next time.
+- **The arrow ▴/▾ (PC1.15.7)** folds the card down to a single line (the face and the score; the Habits section at its top goes with the rest, since 2026-12-02) so the page is short again; it stays folded next time.
 - The record only counts days from when ticking began (`tickFrom`), so a new install starts with outlines and fills in as you tick; earlier days were only presumed taken and are not scored.
 - Code: `logic/Vitality.kt` (the day and its lines), `logic/VitalityPoints.kt` (the shares, the allowance, the rank), `logic/Chores.kt` (recurring things from the tick history), `logic/Bonus.kt` (bonus schedule, the needed list), `data/VitalityStore.kt`, `ui/VitalityCard.kt`, `ui/VitalityPointsDialog.kt`, `ui/VitalityBonusDialog.kt`. (Points per supplement, the tally and More information: see the section after this one.) Tests: `VitalityTest`, `VitalityPointsTest`, `VitalityRecordTest`, `VitalityBonusTest`, `VitalityUiTest`.
 
@@ -1208,9 +1265,9 @@ A chunky **90s "jelly" mobile phone** — translucent violet-to-blue plastic, a 
   - **Yellow (paired, not answering):** a **yellow neon tube round the screen** (which stays dark), a faint yellow glow hugging the body, and the **aerial lit yellow**.
   - **No phone paired:** the dull phone, no neon at all.
   - **The aerial beats**, in the colour of the link, very slowly — one beat every 4.2 seconds, from nearly out up to full strength and back (a cosine, no jump) — so it is felt more than seen. (It stands still in the tests: `a2desktop.pulse=off`.)
-  Press it for the Phone page; it is lit like the other buttons while that page is showing, and a screen reader hears "Phone: connected / not reachable / not paired". The phone's own jelly button (Calendar top row) is unchanged.
+  Press it for the Phone page. **Since 2026-12-01 nothing but the phone's own glow is round it:** the other top-bar buttons get a rounded blue patch while their page is showing, but this one **does not** ("a blue circle around the phone and the green glow around it — leave only the green glow behind the phone, remove anything else"), and it has no ripple or hover shape either; with the Phone page showing it looks exactly as it does without. A screen reader still hears "Phone: connected / not reachable / not paired" (and that the page is showing). The phone's own jelly button (Calendar top row) lost its thin ring of neon the same day, so there too only the glow behind the phone is left.
 - **On the phone** it is on the **right of the Calendar's top row** (0.1.7; it replaced the 🎙). Connected = the Desktop link is running **and the PC asked for the phone's data in the last 2 minutes** (the PC does about every 30 seconds; re-checked every 10 seconds). Press it to open the **Desktop link** page.
-- **The microphone moved to Settings** (☰ menu → Settings → **Ask Mimi**, 0.13.1): the 🎙 button there opens Ask Mimi (talk or type). The Ask Mimi launcher icon and its shortcut still open it directly.
+- **The microphone moved to Settings** (☰ menu → Settings → **Ask ME**, 0.13.1): the 🎙 button there opens Ask ME (talk or type). The Ask ME launcher icon and its shortcut still open it directly.
 - Code: `ui/RetroPhone.kt`, `ui/App.kt` (the Phone button), phone `ui/theme/RetroPhone.kt`, `ui/calendar/PhoneLinkButton.kt`, `link/LinkStatus.kt` (`linkConnected`), `ui/settings/SettingsScreen.kt`. Tests: `RetroPhoneTest`, interop `RetroPhoneParityTest` and `PhoneLinkButtonTest`, a page-level test in `CalendarEditsUiTest`, phone `LinkStatusTest`.
 
 ## Good habits and bad habits are worth points (2026-11-27)
@@ -1258,7 +1315,7 @@ letters, no "PC" and no name, drawn **half see-through** (it goes fully bright w
 code still write the numbers as `PC1.4`; the `PC` is just their written form and is not shown or copied any more.
 - **Numbers:** (the numbers of the parts inside a section, like PC1.4.9.1 below, still exist — tests and these notes use them — but are no longer shown on screen) `PC` + page + group, by the order of the pages in the top bar — PC0 the app frame (menu, switch,
   no-data card, the 👾 button PC0.5; the 👾 card is PC1.14 on the Calendar), PC1 Calendar, PC2 Gym, PC3 Dreams, PC4 Skin care, PC5 Life, PC6 Phone, PC7 Jobs, PC8 Connect Gmail (the view behind the Jobs header's Connect button — it is not in the top bar) — and a third number
-  for a part inside a group (PC1.4.3 is the habit buttons inside PC1.4; PC1.4 is the Journal card — it was the Tasks card until 2026-11-21 —: Add task PC1.4.5 and the date PC1.4.2, the habits, the Recurring row PC1.4.9, then the Upcoming list PC1.4.7; PC1.4.6, the day's table, is retired and its number not reused). The `PC` keeps them apart from the
+  for a part inside a group (PC1.4.3 is the habit buttons inside PC1.4; PC1.4 is the Journal card — it was the Tasks card until 2026-11-21 —: the habits (its date PC1.4.2 was retired on 2026-12-13 and Add task PC1.4.5 on 2026-12-02: never reused), the Recurring row PC1.4.9 and the Upcoming list PC1.4.7 in the To do card; PC1.4.6, the day's table, is retired and its number not reused). The `PC` keeps them apart from the
   phone app's own numbers (0.14, 2.1 …). A removed group keeps its number unused (PC0.3, the bottom status bar,
   and PC1.3, the Calendar's colour legend, are gone; so are PC1.4.1, PC1.4.2 and PC1.4.4, the Selected day card's streak line, work-times line and old Events list (the day's events and tasks are back as the table PC1.4.6, its rows PC1.4.6.1, PC1.4.6.2 …); so are PC1.12 and PC1.13 (with PC1.13.x), the old Check-in card and the Daily Check-in, the parts of the long Skin care and
   Vitamins cards (PC1.5.1–1.5.4, PC1.8.3, PC1.8.5) and, until you press More, PC1.8.2 and PC1.8.4 with its PC1.8.4.1 and PC1.8.4.2; the card is PC1.8 "Supplements card", and each supplement's tick is PC1.8.1.1 to PC1.8.1.10 (its ! PC1.8.7.1 to PC1.8.7.10; the ones you add start at 101 in both; PC1.8.8.n, the removed Take button, is retired) and each time of day's group is PC1.8.11.1 (Morning) to PC1.8.11.4 (Around training); PC1.7, the Upcoming card, is gone — its list is part of the Tasks card as PC1.4.7, its items PC1.4.7.1, PC1.4.7.2 … in due order) so an old reference never points
@@ -1267,7 +1324,7 @@ code still write the numbers as `PC1.4`; the `PC` is just their written form and
 - **Click a label** and just its number is copied, e.g. `1.4` (the label turns green for a moment; it never grows or says "Copied"). On each row of the day's table (PC1.4.6.n) and of the Upcoming list (PC1.4.7.n) the repeat symbol is PC1.4.6.n.1 / PC1.4.7.n.1 (only on what repeats) and the pen is
 PC1.4.6.n.2 / PC1.4.7.n.2 (tapping a repeat symbol opens its list of days, PC1.4.6.n.1.k / PC1.4.7.n.1.k, k = the kind of day, 0 = the date itself); the "Which day?" part of the Add and Edit task windows is PC1.4.10 (its button PC1.4.10.0, its list PC1.4.10.1.k) and of the Edit event window PC1.4.11 (PC1.4.11.0, PC1.4.11.1.k); the "Make it repeat" window (the pen on something done once) is PC1.4.12, with its own Which day? at PC1.4.12.1 (PC1.4.12.1.0, PC1.4.12.1.1.k); PC1.4.5 is now the one Add task button (its second half, Add event, is gone) and PC1.4.8 the "Mark as done" part of the edit window. The pencils on the Skin care card are PC1.5.7.1, PC1.5.7.2 … (one per row) and the choices in their
 list PC1.5.8.1 … PC1.5.8.6 (PC1.5.8.0 is "Follow the plan again"); on the Phone page PC6.2.1 is the changes waiting for the phone, PC6.2.2 the
-notes about changes the phone kept its own way, PC6.2.3 the pairing code. **Copy all**
+notes about changes the phone kept its own way, PC6.2.3 the pairing code, PC6.2.4 the line saying the phone is sending its data here (2026-12-07). **Copy all**
   (under the switch) copies every label on screen (so, every section), in number order, one per line as the number, the page and the name (`1.5 — Calendar › Skin care card`) — the one place the names still appear.
 - **Pointing at a label** outlines the group it names and makes the label fully bright; it does not widen or change its text.
 - **It never moves anything:** the labels are drawn in one separate layer above the app, and each group only
@@ -1324,12 +1381,12 @@ previous states of the emoji and where he can improve, slowly fading better and 
   each at what it would have earned — and what each bad habit cost) and **◔ Still to earn today**; each thing once with its points and "×3" for the number of days, biggest first (the first five, then "…and N more"). A forgiven miss (the allowance) is not a loss, and a day already at 100 gives
   the gym nothing more. The lists add up to exactly what the day banked (unit-tested over a grid of days), and a line under them says so (PC1.15.26.4): *"607 earned − 15 taken off by bad habits = 592 banked"* — the bad habits' costs are the only thing under
   Losing that comes off the score; the rest of Losing is what was never earned.
-- **How he's been (PC1.15.24)** — his face on each of the last 7 days (each day's face is the average of the 7 days up to it), today at the right in full and each day before it a little fainter. **Where he can go (PC1.15.25)** — all six faces from the worst to the best with the average
-  points a day each begins at (0 · 15 · 35 · 55 · 75 · 90), his own in a ring and the others **fading the further they are from it, worse to the left and better to the right**; underneath, what it takes: "▲ Strong from an average of 75 a day — 3 more a day to get there", "▼ Run down under 55 a day —
-  you are 18 above that". Both are in the summary and in the full card (not in the one-row card).
+- **~~How he's been (PC1.15.24)~~ and ~~Where he can go (PC1.15.25)~~ — REMOVED 2026-12-07** (*"let's get rid of where he can go and how he's been, with the emojis and days — that's not needed anymore"*). They were his face on each of the last 7 days (today in full, the older fainter) and the ladder of all six faces with
+  the average each begins at (0 · 15 · 35 · 55 · 75 · 90) and the "▲ … 3 more a day to get there / ▼ … you are 18 above that" lines. Gone from **both apps** (the phone's were **0.33.25** and **0.33.26**); **PC1.15.24, PC1.15.25, 0.33.25 and 0.33.26 are retired, never reused**. His face itself (the companion, the
+  tiles, "Radiant · averaging 92 a day") is unchanged, and the ? window still lists the faces and the average each one needs; only its two sentences about the row and the ladder went.
 - **A stray point fixed:** when a day's 100 points were shared out in whole numbers, one point could land on a part that had earned nothing (no vitamin taken, skin care done: 38 instead of 37). It no longer does, so a day's score and its lines always agree.
-- Code: `logic/VitalityScore.kt` (banked points, the score, `pointMoves` / `pointMovesOver`, `moodTrail`, `moodLadder`, `moodHints`; unit tests `VitalityScoreTest`), `ui/VitalityCard.kt` (`MoodBlock`, `MovesBlock`, the headline), `ui/VitalityPointsDialog.kt` (the ? window now explains the score,
-  where the points go and his moods). UI tests `VitalityScoreUiTest`.
+- Code: `logic/VitalityScore.kt` (banked points, the score, `pointMoves` / `pointMovesOver`; unit tests `VitalityScoreTest` — `moodTrail`, `moodLadder` and `moodHints` went with the two rows on 2026-12-07), `ui/VitalityCard.kt` (`MovesBlock`, the headline; `MoodBlock` went the same day), `ui/VitalityPointsDialog.kt` (the ? window explains the score,
+  where the points go and his moods). UI tests `VitalityScoreUiTest` (which now also checks that 1.15.24 and 1.15.25 are not drawn at any size).
 
 ## The score out of what it could have been, and each day's points on the Calendar (2026-11-30, later the same day)
 
@@ -1357,7 +1414,7 @@ it has gathered; out of different days — within three days or one week — and
 - **"Score up to this day"** (PC1.15.3.1; phone 0.33.3.1): press a day (or point at one, on the PC) and, under its line, the card says what the score had added up to by the end of that day — the running total.
 - **The face is still the last 7 days' average** ("Strong · averaging 80 a day"); only the number follows the stretch you choose.
 - **A fix for the phone:** the phone's record used to hold only the last 60 days; the score needs every day since you began, so it now goes back as far as ticking began (60 days at least, three years at most) — the squares, the rank and "where I'm low" still use the last 60.
-- Reference numbers on the phone (new): **0.33.24** the number, **0.33.24.1** what it is out of, **0.33.25** his trail, **0.33.26** the ladder, **0.33.27** where the points go (.1 gaining, .2 losing, .3 still to earn, .4 how the week adds up), **0.33.28** the six buttons (.1–.6), **0.33.3.1** the running score.
+- Reference numbers on the phone (new): **0.33.24** the number, **0.33.24.1** what it is out of, **0.33.25** his trail and **0.33.26** the ladder (both retired 2026-12-07, never reused), **0.33.27** where the points go (.1 gaining, .2 losing, .3 still to earn, .4 how the week adds up), **0.33.28** the six buttons (.1–.6), **0.33.3.1** the running score.
 - Code: `logic/VitalityScore.kt` (`VitalityPeriod`, `periodScore`, `cellPoints`, `runningTotals`; the **same file** on the phone as `vitality/VitalityScore.kt`, checked word for word by `PhoneVitalityContentTest`), `data/VitalityStore.kt` (`period`), `ui/VitalityCard.kt` (`rememberVitalityRecord`, `PeriodBar`, `PeriodChips`),
   `ui/CalendarPage.kt` (`CellPointsLabel`); phone `ui/vitality/VitalityContent.kt`, `ui/calendar/VitalityCard.kt` (`buildVitalityRecord`, `rememberVitalityRecord`), `ui/calendar/DayCellBody.kt` (`CellPointsLabel`), `ui/calendar/CalendarScreen.kt`. Tests: `VitalityScoreTest` (both apps), `VitalityScoreUiTest`,
   `CalendarPointsUiTest`, the phone's `VitalityDataTest` / `VitalityRepositoryTest` / `ConsistencyTest` / `CalendarPointsWiringTest`, and in this project `PhoneVitalityContentTest` / `PhoneCalendarSectionsTest` (the phone's card and cell drawn at phone size; pictures in `build/test-shots`).
@@ -1390,7 +1447,7 @@ it has gathered; out of different days — within three days or one week — and
 - **How many points you are losing.** When today's points change (a dose ticked, a bad habit logged, something taken back) the change **floats up over him and fades: "+10" in green, "−15" in red**.
 - **Saved.** The poses are a library — `manifest.json` and one sprite sheet per clip, 2.6 MB all told — in `src/main/resources/poses` (desktop) and `app/src/main/assets/poses` (phone), the very same files. Which looks each situation plays is in `manifest.json` (written in `tools/poses/looks.json`);
   change it, run `finish_pack.py`, rebuild: no code. New poses from a new recording: `tools/poses/README.md`. If the library is missing the card keeps the old emoji (desktop) / drawn man (phone).
-- **Not changed:** the faces in **How he's been** and **Where he can go** are still the small emoji faces — they could be his poses too (say so).
+- **Not changed:** (the faces in "How he's been" and "Where he can go" were still the small emoji faces; both rows were taken off on 2026-12-07, so there is nothing left of them to turn into poses.)
 - Code: `logic/PosePack.kt` (the rules: situation → looks → the picture at a moment; unit-tested on a tiny library worked out by hand), `ui/PoseAvatar.kt` (the drawing, the extras, the rain cloud; `PoseStill` draws one look), `ui/PoseResources.kt` (reads the jar), `CompanionEmoji` in `ui/VitalityCard.kt`; on the phone `vitality/PosePack.kt`,
   `ui/vitality/PoseAvatar.kt` (the same files apart from the package lines), `ui/calendar/VitalityCard.kt` (reads `assets/poses`), `CompanionEmoji` in `ui/vitality/VitalityContent.kt`. Tests: `PosePackTest` (both apps), `PoseAvatarUiTest` (every situation draws him, the moods are told apart, a
   tired one has less colour, the cheer and the "oops" play their clips, the cloud darkens, anger from three, Zs, the points float, he moves and fades into the next look, the whole app shows him), `PoseWiringTest` (phone), `PhonePoseAvatarTest` (the phone's files at phone size, and that the two apps have the same code and the same files);
@@ -1418,7 +1475,7 @@ it has gathered; out of different days — within three days or one week — and
 
 **The To do box** (it was "Upcoming" on the desktop and "Tasks" on the phone: one name now, **To do** — say if you prefer "Upcoming")
 - The "1 recurring thing is resting…" line is gone. A **drop-down arrow at the top right** (PC1.4.16) shows the whole list, with what is resting and far-off events dimly under **Later**.
-- **Events** (a friend, an errand, sport, a massage, homework): the **＋ at the bottom** (PC1.4.17 / phone 0.14.8) adds one with a date (the day selected), an emoji and a name. It shows in the list **dim from about 2½ weeks before and at full strength from a week before** (17 and 7 days).
+- **The ＋ at the bottom** (PC1.4.17; since 2026-12-02 it **asks first: "Event" or "Task"**, the phone's own "Add" choice, PC1.4.18 with Event .1 and Task .2 — **Task** opens the Add task form that used to be a button in the Journal card) adds a **task** (an emoji, a name, how it repeats) or an **event** (a friend, an errand, sport, a massage, homework: a date — the day selected —, an emoji and a name). An event shows in the list **dim from about 2½ weeks before and at full strength from a week before** (17 and 7 days). (The phone has the same ＋ beside the To do title, 0.14, and a ＋ for an event at the bottom, 0.14.8.)
 - **Always in the list:** in the ⏳ window (PC) or the **✎ pencil** (phone 0.14.6 → "Reminders") each repeating thing has − / + days and **∞ = always** (dim until a week before it is due, then brighter): so the 10% water change can stay in the list continuously. (A haircut that moves to the next free day is the task's *smart day* choice, as before.)
 - **The recurring emoji row is at the bottom of the To do box** (PC1.4.9 / phone 0.14.7) with the ＋ beside it; it left the Journal.
 - **Phone:** the To do box is the whole width, the **Skin care** box is under it (the day and its date, short, at the left with an arrow each side; the evening's product — or "Rest night" — at the right, then the tick; a ✎ in its heading to change the product, the same choices as holding its name), then the **Journal** (habits only: the duplicate "Repeating" part, 0.35.3, is gone), then the **Habits** (0.3 — now a row of emoji with no list: press one and its figures come up under the row, no box), then the Supplements and the Vitality.
@@ -1441,9 +1498,9 @@ It is longer than the old heading, so **it is made smaller to stay on one line b
 A day on the month grid on which you did a habit wears **two thin neon lines INSIDE its cell — one near the left edge, one near the right — in that habit's colour** (a green habit gives green lines). With **several habits** each line is **shared out equally,
 top to bottom, between their colours** (two habits: half and half; three: thirds; up to six, each colour blending into the next only where they meet — `habitLineStops` in `ui/NeonFrame.kt`). Each is a thin crisp tube with a soft haze that glows into
 the cell, shown **at half strength** (`HABIT_NEON_BRIGHTNESS` = 0.5 — a bit lower than the ring it replaces, which the 2026-11-26 version drew round the border). They stop short of the rounded corners and sit further in on today (clear of its frame) and on the selected day.
-It is drawn instead of shading the cell; the shading a day with work times gets is unchanged, and the little habit dots are still there. The phone's day cells are unchanged (this is PC only).
+It is drawn instead of shading the cell; the shading a day with work times gets is unchanged, and the little habit dots are still there (removed on 2026-12-08, see the end). The phone's day cells are unchanged (this is PC only).
 
-**Finding today (2026-11-27, white frame thinned 2026-11-28).** Today's cell has a **neon frame**: **white when the day has a habit's colours inside it** (so it can't be lost among, or mistaken for, them) and the **red** one it always had when the day has **no
+**Finding today (2026-11-27, white frame thinned 2026-11-28).** Today's cell has a **neon frame**: **white when the day has a habit's colours inside it** (so it can't be lost among, or mistaken for, them) and the **red** one it always had when the day has **no *(Changed 2026-12-09: no frame at all now — see the last section.)*
 habit at all**. **Since 2026-11-28 the white one is a thin line going round the edge of the cell's border** — the tube is 0.6 of the red one's thickness (about 1.8 dp with a 0.84 dp white core, it was 1.8 times: 5.4 dp), its glow 0.9 of the usual width at half strength
 (it was 1.5 times as wide), and the habit lines sit 2 dp in from the edge (they were 7 dp, clear of the thick frame): the constants are `NEON_TODAY_WHITE_TUBE_THICKNESS` / `NEON_TODAY_WHITE_GLOW_THICKNESS` / `NEON_TODAY_WHITE_GLOW_BRIGHTNESS` in `ui/NeonFrame.kt` and `HABIT_LINE_INSET_WHITE_TODAY_DP`. The phone's matches (see "The phone's Calendar page, tightened"). **Dimmer and bigger, 2026-11-28** ("the white light brightness down, slightly a bit less … it should already be slightly bigger"): the white tube is at 0.62 of its strength (it was 0.95) and its glow 0.32 (it was 0.5) —
 the phone's line `TODAY_WHITE_TUBE_ALPHA` 0.62 and glow 0.65 of the first version's — and **today's cell is always a little bigger than the others**: 4% wider and 3% taller (`TODAY_REST_GROW_X/Y` in `ui/TodayPulse.kt` on the PC, `TODAY_REST_SCALE` 1.04 on the phone), pulse or no pulse. (note that on a day with nothing else recorded the phone's streak habit shows by itself, so on most days there is a colour and the frame is white; to have it white always, `whiteToday` in `ui/CalendarPage.kt` is the one line). **Every ten to fifteen seconds** — a different wait each time —
@@ -1457,7 +1514,7 @@ today's cell **swells a little more** (3.5% wider and 2.5% taller on top of its 
 **One ⚙ on both cards.** The Supplements card's **+** and the Skin care card's **⚙** are now the **same ⚙ button** (PC1.8.6 and PC1.5.9). Either one opens **one window** (PC1.17, "Supplements and skin care"):
 - **How the two cards are shown** (PC1.17.3 / 1.17.4): **Always full size** — the whole list is always there and there is **no arrow** (your choice; it is the default now) — or **Minimised** — each card starts as one small row and its arrow (PC1.8.12 / 1.5.13) opens it for that visit. Kept in `card-prefs.json`.
 - **💊 Supplements** (PC1.17.1): **Your choices** (zinc every day, the magnesium tablets, the 4,000 IU softgel days, the beef organ capsules — they were under the card's "More"), **Added by you** with a **Remove** for each (press twice) and **Add a vitamin or supplement** (PC1.17.5; the window the old + opened).
-- **🧴 Skin care** (PC1.17.2): your products — **Remove** / **Put back** for the five the plan knows, and the ones you added with a form to add one. (Skin-care *routines* are made by Mimi from your products: take a product off and the plan changes. Adding a routine of your own isn't built.)
+- **🧴 Skin care** (PC1.17.2): your products — **Remove** / **Put back** for the five the plan knows, and the ones you added with a form to add one. (Skin-care *routines* are made by ME from your products: take a product off and the plan changes. Adding a routine of your own isn't built.)
 
 **Less text on the Supplements card.** Gone from the card: the "Zinc: next …" and "Vitamin D3 4,000 IU: next …" lines under the list, the red **⛔ Over the limit** line, and the **More** button with the safety check and the long NHS notes. The safety check (this day's amounts against the NHS limits, with the zinc average) is now in the **Vitality card's More information** (PC1.15.16.97), and a small red **⛔ n over a limit** appears on its header when a day's supplements go over one. The per-supplement notes are still under each **!**.
 
@@ -1467,24 +1524,431 @@ today's cell **swells a little more** (3.5% wider and 2.5% taller on top of its 
 
 ## Start with Windows (top bar, 2026-11-26)
 
-The **Start with Windows** switch (PC0.7) sits in the top bar just left of the Reference mode switch. **It is on until you switch it off**: Mimi then **opens by itself when you sign in to Windows**.
-Switching it on puts `"…\Mimi\Mimi.exe"` in Windows' own per-user start list (the registry's `Run` key — the list **Task Manager → Startup apps** shows, where it can also be switched off) under the name
-**Mimi**; switching it off takes just that entry out. Nothing else in the list is ever touched. The choice is kept in `%APPDATA%\a2-desktop\startup.json`, and **every time Mimi starts it makes Windows'
+The **Start with Windows** switch (PC0.7) sits in the top bar just left of the Reference mode switch. **It is on until you switch it off**: ME then **opens by itself when you sign in to Windows**.
+Switching it on puts `"…\ME\ME.exe"` in Windows' own per-user start list (the registry's `Run` key — the list **Task Manager → Startup apps** shows, where it can also be switched off) under the name
+**ME**; switching it off takes just that entry out. Nothing else in the list is ever touched. The choice is kept in `%APPDATA%\a2-desktop\startup.json`, and **every time ME starts it makes Windows'
 list match the choice again** — so the entry follows the program if it is ever installed somewhere else, and comes back if something removed it. It only works for the **installed** program (the
-`Mimi.exe` the Start menu and Desktop shortcuts open): a copy run from a build, or the demo, leaves the switch greyed out and never touches Windows' list. Code: `data/StartupLaunch.kt`.
+`ME.exe` the Start menu and Desktop shortcuts open): a copy run from a build, or the demo, leaves the switch greyed out and never touches Windows' list. Code: `data/StartupLaunch.kt`.
 
 ## The window frame
-The window has no Windows title bar: the app draws its own, near-black, with the minimise,
-maximise/restore and close buttons in red (close turns solid red when hovered). Because Windows no
-longer provides the frame, the app does what it did: drag the bar to move, double-click it to
-maximise/restore, drag any edge or corner to resize (it won't go below 1060 × 700), and maximising
-fills the screen above the taskbar without covering it. Maximise is done by remembering the window's
-bounds and filling the usable area, not through Windows' maximised state, which restores an
-undecorated window badly. `TitleBarTest` covers the buttons, colours and resize maths; drag, resize,
-maximise/restore, minimise and close were also driven on the real window with the mouse.
+The window has no Windows title bar, and (2026-12-15) no bar of the app's own above the tabs either: the minimise,
+maximise/restore and close buttons, in red (close turns solid red when hovered), are at the right-hand end of the tab
+row, after the phone, the 👾 and the ⚙. Because Windows no longer provides the frame, the app does what it did: **drag
+an empty part of the tab row (or the ME name) to move the window**, double-click there to maximise/restore, drag any
+edge or corner to resize (it won't go below 1060 × 700), and maximising fills the screen above the taskbar without
+covering it. Maximise is done by remembering the window's bounds and filling the usable area, not through Windows'
+maximised state, which restores an undecorated window badly. Code: `ui/TitleBar.kt` (the buttons and the draggable
+part), `NavBar` in `ui/App.kt`. `TitleBarTest` covers the buttons, what moves the window, the colours and the resize
+maths; the drag itself and maximise need a real window.
 
 **The size it opens at.** Every launch opens the window at **1360 × 860** (`WINDOW_WIDTH_DP` and `WINDOW_HEIGHT_DP` in `Main.kt`): the
 size you resize or maximise it to is not remembered, and nothing on a page changes it. At that size the Calendar's left column (the
 Supplements and Skin care cards, `LEFT_COLUMN_DP`) is **300** wide — it was 360; 300 is the narrowest that lets every row break only
 between words ("Niacinamide" splits in the middle at 280) — which leaves the month grid about 74 wide for each day (it was 65).
 `WindowSizeTest` pins both.
+
+## Adding a task, the Habits section and two new habits (2026-12-02)
+
+*Asked by voice, in four parts; how each was read is below.*
+
+**Adding a task is on the To do card now.** The Journal card (PC1.4) no longer has an **Add task** button (**PC1.4.5 is retired**, never reused): it is the day's date and the habits, nothing else. The **＋ at the bottom of the To do card**
+(PC1.4.17, beside the Recurring row) **asks first** — a small window, **Add**, with **Event** and **Task** (PC1.4.18, Event .1, Task .2; it is the phone's own "Add" choice). **Task** opens the same form as before (an emoji, a name, how it repeats), **Event** the
+event form (PC1.4.17.1). Both are added on the day selected on the Calendar. The phone already worked this way (the ＋ beside the To do title, 0.14, asks Event or Task), so nothing changed there.
+
+**The Habits section is the top of the Vitality card.** What was the Habits card at the bottom of the right-hand column (PC1.6: one line for each habit — streak, last time, total, goal — in the habit's colour, with the 👾 chip at the right of its title) now sits
+**right under the Vitality title, above the day's points** — "the main information at the top" — as a section of the card (no card of its own, so Vitality is the last card of the column). The numbers are the same (**PC1.6**, the chip **PC1.6.1**). When the Vitality card is folded down
+to one row (the arrow, PC1.15.7) the section is folded away with the rest, and the 👾 chip with it: open the card to reach it. *Read as:* "1.6 … to go within the vitality section, with the main information at the top, 1.15" — if the Habits should sit somewhere else in the card (under the day's points, say), that is one line to move.
+
+**Two new habits and a wine glass — on the phone, where the habits live.** The habits are kept on the phone (the desktop shows them and records a tap on one), so they are made there: after the phone app is updated, the first time ME starts it adds **🧘 Meditating** and **🤸 Morning stretches**
+after the habits already there (shown in the Information with their last time and total; a habit you already have under a name like Meditation or Stretching means that one is not added again), and changes the **Drink** habit's **🥃** to a **🍷**
+— only while it is still the 🥃 it was made with, so an emoji you chose yourself is never touched (Windows draws 🥃 as a plain glass of ice, which is why it looked "a bit different"). It happens once per phone: a habit you delete later does not come back. The phone's scoring guesses from their
+names that both are good habits, **+10** each time, until you set points on the Vitality card; **the desktop starts new habits at 0** until the ⚙ on its Vitality card gives them points (its points are its own, as they always were). Code: phone `data/HabitSeeds.kt` (`HabitSeedsTest`, 7 tests).
+The desktop needs no change to show them: they arrive with the phone's next data.
+
+**What goes both ways, and what does not yet.** Supplements added with ＋ on either app, the Clove and the Garlic, their ticks and removals travel between the apps (built 2026-12-01; they start working the moment the updated phone app is installed — an old phone app keeps its own list). Still **one side only**
+(an input on one app that does not reach the other): the **ticks of the To do list and the emoji chosen for its things** (kept on the desktop), the **Vitality points** — which habits are bad and what each habit, supplement and bonus thing is worth — (each app has its own), the **skin-care products taken away** (desktop), the notes and "taken with" lines of supplements (desktop), and the **👾 countdown's picked date** (each app has its own); the phone's dreams, workouts and date of birth are only read by the desktop.
+
+## Today's light, the 👾, emoji buttons, the day's total and how he feels (2026-12-07, both apps)
+
+**Today's light.** Every today has a **thin white neon frame** (days with no habit had a red one), a little dimmer than before. **From midnight until 6 a.m. the day just left keeps the same light at 45%**, because it still feels like today; on the desktop it ends sooner if ME was started after midnight (the PC was turned off and on again). Code: `logic/LastNight.kt` (the same on both apps). *(Changed 2026-12-09: the frame is gone; today has a pressed day's white light all the time. The midnight-to-6 a.m. rule below still holds, with that light.)*
+
+**The 👾** chip on the Habits section is gone (PC1.6.1 / phone 0.3.4, retired): the 👾 beside the Phone is the only button.
+
+**Emoji buttons** have one standard: just the emoji — no box, no outline — and while it is on, a soft glow in its own colour behind it (`EmojiGlow.kt`, the same on both apps): the habit buttons in the Journal glow in the habit's colour, the recurring ones in the app's blue, the bonus things in gold.
+
+**The day's total.** A day's cell on the Calendar shows **one number out of 100** with a small "pts" (green from 70, amber from 40, red below) instead of "+18" over "−82"; today's is what has been banked so far. The block for the selected day on Vitality says **"So far 62 / 100"** (the "banked" and "short" figures, .30.3, are retired).
+
+**The companion** now stands in **one pose** and shows how the day's habits feel: an effect round him for each (a haze, rings, sparks, bubbles, a dim light…) and **a few words** (**.6**; how they move changed on 2026-12-08, see the end), with a small line saying what they come from (**.36**). On a day with nothing in particular they are words for his mood. The sentence, the "what would help most" line and the week's habits line that were under the tiles are gone (.19 and .20 retired). Code: `CompanionFeelings.kt` and `CompanionFeel.kt` (the same on both apps).
+
+## The phone's date squares glow like the PC's (2026-12-08)
+
+*Asked: the neon on the PC's date squares is better than the phone's, which looks a bit dull.* **Phone.** The colours were already the same; the phone's soft light round the two habit lines stopped 3.5 dp out. It now falls away the way the PC's does, to about 10 dp each side, and sits behind the number, the times and the emoji so they stay sharp (`HABIT_HAZE` in the phone's `HabitNeon.kt`).
+
+## No habit dots, and words popping up round the companion (2026-12-08, both apps)
+
+**Dots.** The small habit-coloured dots at the bottom left of the PC's date squares are gone: a day's habits are its two neon lines. The Zn and AA marks moved down into that corner. (The phone's squares have had no dots since 2026-11-27.)
+
+**Words.** The companion now stands in the **middle** of the Vitality card, with what is said about him underneath. Different words **pop up beside him**, one side and then the other, and each **fades away slowly where it is** — no zooming back. A new one comes every 1.3 seconds and lasts 3.6, so two or three are about him at once (`WordsAround` in `CompanionFeel.kt`, the same on both apps). Every kind of day has at least three words.
+
+## ME opens a second sooner (2026-12-08, PC)
+
+*Asked: why does ME pause when it starts?* Nothing showed for about 3 seconds (4 to 5 on a slow day) while the program was loaded and the first screen built. It now takes about **2 seconds**.
+
+- **Most of the gain is a class cache.** The Java packed with ME came without even its own, so every start read all the code from scratch. `scripts\class-cache.ps1` (the last step of an install) now writes Java's own cache and one for ME and Compose, the second from a **practice run** (`ME.exe --practice`: invented demo data, drawn off the screen, closes itself). If a cache is missing or damaged ME opens as before, only slower.
+- **Less is done before the window shows:** the web clients for the weather, the phone and Gmail are made when first used, and the Kindle address and job-folder scans happen in the background.
+- **The log keeps the figure** (`ready … after_ms=`), and `scripts\log-report.ps1` shows the typical and slowest start.
+- **What is left** is mostly putting the first picture together. Drawing through OpenGL instead of Direct3D measured about 0.4 s quicker again; not switched on.
+
+## White neon lines instead of boxes on the Calendar (2026-12-08, PC)
+
+*Asked: bring the phone's fading white lines to the PC, instead of a box round each section, joined to the line between the months.*
+
+- **No boxes** round the Journal, Supplements, Skin care, To do and Vitality (nor the countdown and the month wheel when they show). Each sits straight on the black page, in the same place as before.
+- **One white line between each two sections** (and one under the last), fading out at the window's edge. An **upright line** runs down each side of the month grid, and the section lines run into it.
+- **The month line** is now the same line as on the phone, and carries on out to the upright lines, so all of it is joined up.
+- Only the Calendar changed: the **other pages and the pop-up windows keep their boxes**.
+- The phone already had these lines; nothing changed there.
+- In the code: `ui/NeonDivider.kt` (the colour, brightness and strokes are the phone's; `PhoneNeonDividerTest` fails if they drift apart), `NeonDividerUiTest` (the lines, where they meet, no boxes).
+
+## The companion acts out the words, with no circle round him (2026-12-09, both apps)
+
+*Asked by voice: don't display that section; I want to see my emoji better; remove the circle round him; the emotion he shows should be the one of the word popping up.*
+
+- **The Habits section is off the Vitality card**, with the panel that stood above it (desktop **PC1.6** and **PC1.15.35**, phone **0.33.35** — retired, never reused). The day's points and the companion now follow the title. Nothing recorded was deleted: habits are still tapped in the Journal and still score. On the desktop the habit lines (streak, last time, total, goal) went with the section; the phone's own Habits row is as it was.
+- **No circle round him.** The ring that filled as the day's doses were ticked is gone (the ticks are still on the Supplements card), and the other round effects are now soft light with no outline.
+- **He acts the word that is popping up** (this replaces the single pose of 2026-12-07). Each word has one of the saved poses — *strong* flexes, *pumped* jumps, *calm* stands quietly, *glad* is joy, *heavy* is stressed — and a word is always shown the same way. The new pose fades in over the old one, and a greyer day still greys him. A new word comes **every 2.4 seconds** (it was 1.3) so that each pose can be seen; each word still lasts 3.6 and fades where it is.
+- In the code (the same on both apps): `CompanionFeelings.kt` (which pose each word has), `actShot` in `PosePack.kt`, `PoseAvatar.kt`, `CompanionFeel.kt`.
+
+## The month wheel is gone (2026-12-09, desktop)
+
+*Asked: remove PC1.18.* The card that slid in between the Supplements and the Skin care while the month grid was scrolled, naming the months going past, is removed (**PC1.18** retired, never reused). Scrolling the months now changes nothing in the left-hand column: the Supplements card no longer folds itself down either, as it only did that to make room. The month in view is still named above the grid. The date picker's own month wheel is a different thing and stays.
+
+## Skin care in one line, the 👾 glowing purple, and today's glow (2026-12-09, both apps)
+
+*Asked by voice: show only the day, the date and the month, and beside it the skin-care routine — not "rest day, …"; when the 👾 flies to its date, no green box — let the alien glow purple, with a wider glow inside the box; take the white line off the current date and give it the permanent white glow a pressed date gets.*
+
+**Skin care.**
+- Each evening is **one line**: its **day, date and month** (`Wed 9 Dec`, tonight's in bold — no more "Today", "Yesterday" or "Tomorrow") and **beside it what goes on**: the product's code and name, or just **Rest** on a rest night. The pencil, the "!", the points and the tick are as they were.
+- The small line over each evening (`Rest day · day before: …`) is **gone**. Its reference numbers — desktop **PC1.5.15**, phone **0.23.10** — are retired and never reused, and its file (`SkinNote.kt`) was deleted; the planner itself was not touched. An evening nobody ticked still reads **Rest**, and its tick is still there.
+- On the phone the product now sits **right beside the date** (it used to be pushed to the far end of the row, by the tick).
+- Not changed: the card's heading ("TODAY", or the date) and the Skin care page.
+
+**The 👾.**
+- **No green box** round the day the countdown goes to: the neon ring and its glow are gone.
+- The **flying** 👾 and the 👾 **on its day** both **glow purple** (the same purple as the button, `DayOffPurple`). The flying one has a soft glow that fades to nothing instead of a flat disc.
+- The day's box has a **wider purple light inside it**: a faint purple over the whole box, stronger in the middle, with no line and nothing outside the box. On the desktop it breathes slowly, as the ring did. It now shows on **today** too (the ring used to give way to today's frame).
+- The countdown card itself is still green.
+- *"A wider colour within the box" was taken as a wide purple glow. If white was meant, it is one colour to change (`dayOffGlow` in `DayOffCard.kt` on the desktop, `DayOffMarker.kt` on the phone).*
+
+**Today.**
+- The thin **white line round today's cell, and the halo outside it, are gone** on both apps. Today now has **the white light a pressed day has, all the time**: its box rises a very little and a soft white light comes up inside it. Press another day and both are lit.
+- From midnight to 6 a.m. the day just left keeps the same light at 45%.
+- Today's cell is still a little bigger than the others, still pulses on the desktop, and its number keeps the accent colour. Its habit lines now sit where they do on every other day (they used to sit 2 dp further in, clear of the line).
+- In the code: the cell asks for `selectedDay(isSelected || isToday || isLastNight, …)`. `neonGlow` and `neonLine` stay (the Settings button uses them); the phone's `todayWhiteGlow` and `todayWhiteTube` and the desktop's `NEON_TODAY_WHITE_*` constants are removed.
+
+## One date above the Journal, with arrows, and one light that travels (asked 2026-12-09, done 2026-12-13, both apps)
+
+*(2026-12-16: this date block is gone and the light is shared differently: see "Picking another day" at the end.)*
+
+*Asked by voice: have just one date right at the top of the Journal that does not scroll, with the Journal, Supplements and Skin care scrolling under it; take away the dates inside them; arrows to the next and previous date; and when a different date is picked, the light of the current date splits off by 25% and moves to it.*
+
+**The date.**
+- The Calendar's left column starts with **one date**, *Wednesday 9 December 2026*, with **‹** and **›** beside it (**PC1.19**: ‹ PC1.19.1, › PC1.19.2, the date PC1.19.3). It stays where it is while the Journal, Supplements and Skin care scroll under it. It is in the accent colour when it is today.
+- On the **phone** it sits **under the month** (**0.36**: ‹ 0.36.1, › 0.36.2, the date 0.36.3). Scroll the page down and it **stays at the top of the screen** while the sections pass under it; nothing under it can be pressed through it.
+- The arrows step one day at a time. If that day is not on show in the month grid, the grid scrolls just far enough to show it.
+- The Journal, Supplements and Skin care **no longer say a date or "TODAY"** (retired, never reused: **PC1.4.2** and **PC1.5.16**; on the phone the Skin care's own arrows, **0.23.8** and **0.23.9**). The desktop's Skin care card still writes each evening's date beside it, because each of its rows is a different evening.
+
+**The light.**
+- There is **one white light**. With today picked, all of it is on today's box.
+- Pick another day and **a quarter of it splits off**: a soft glow crosses the grid from one box to the other, today keeps three quarters and the day picked gets the quarter. The date above the Journal has the same quarter behind it.
+- Pick a third day and the quarter moves on to it. Press today again and it flows back. A move takes about half a second.
+- From midnight to 6 a.m. the day just left still keeps its fainter light.
+- The share is one number, `LIGHT_SPLIT` in `DayLight.kt` (the same file on both apps; a test fails if they differ). *"And this is also the same 25%" was taken to mean the date above the Journal glows too. If only the box on the calendar was meant, that glow is one line to remove.*
+
+## ME: the new name, the Calendar's new layout, one-line Skin care, To do and Record (2026-12-13, both apps)
+
+*Where this differs from the sections above, this is how it is now.*
+
+**The name and the icon.**
+- The app is called **ME** (the window, the Start-menu shortcut, the phone's icon and pop-ups). The mark is one shape drawn twice, so the M looks like the E, in the 👾's purple. The icon is two Ms mirrored into an 8 over a purple whirl.
+- The program file and its folder are still `ME.exe` and `Programs\ME`, so the phone link, the firewall rule and Start with Windows go on working.
+- On the phone the voice icon is now **Ask ME** ("Hey Google, open Ask ME").
+
+**The top of the Calendar.**
+- The date in white neon, *Thursday 10th December (12) 2026*, with the time and its seconds. **Today** is a glass button whose white light flashes and fades; the ‹ › month arrows are gone.
+- Under the weekday names, each new month is written **inside the white line** between the two months.
+- On the PC the two side columns can be made wider or narrower: drag the **top couple of centimetres** of either upright line. The widths are kept.
+- Press a day and the date over the sections says it (or **Today**), and Supplements, Skin care, To do and Record show that day.
+
+**The sections** (PC left column; phone under the month): **Supplements**, **Skin care**, **To do**, **Record** — each title in its own box, no emoji.
+- **Supplements:** every unticked dose shows a faint green tick. On another day than today the whole list is open.
+- **Skin care:** only the day's evening, with the last one used before it and the next one after it, faded. On the PC they are above and below (with a thin "rest" line between); on the phone they are left and right in one line, and a rest night is a grey **R**. Hold the phone's evening (or use the ✎) to change it.
+- **To do** (PC above Record): the title, a fold arrow and one button, **✎＋** (add a task or an event, or choose when repeating things show up). Each row is the full-colour emoji, the name, how long it is overdue on the same line in red, and a tick set a little in from the edge. The row of repeating emoji is gone.
+- **Record** (was Journal, and on the phone the Habits box too): the habit emoji; press one to record it on the day shown, and it glows in its own colour. The figure under it is green for points and red for a bad habit. On the phone, **hold** one to see its streak, last time and total.
+
+**The phone's page.** The month stays put and the sections scroll on their own under it. As you scroll down, the month **shrinks** (the work times and emoji leave its squares) to give the sections room; scroll back to the top and it grows again. A very short screen, such as the phone on its side, scrolls as one page.
+
+**The 👾 card.** No ✕ (press the 👾 again to close it). **👾 Automatic**, **📅 Pick date** and, on the phone, **🕒** (the time) are glass buttons with a green line under the one in use. The day's box has a **faint purple ring**, and only the 👾 glows.
+
+**Other changes.**
+- **Life** shows 40 years first; a button shows all 80.
+- **Reference mode** switches itself off after **10 seconds** (it was two hours on the phone).
+- The working notes for changing the app cheaply are in `PROJECT_MAP.md`; the proposed split of the large files is in `docs\SPLIT_PLAN.md`.
+
+## New section order, the 👾 card's words and tidier day boxes (2026-12-13, both apps)
+
+*Where this differs from the sections above, this is how it is now.*
+
+- **The sections** run **To do**, **Record**, **Skin care**, **Supplements** (on the PC down the left column, on the phone under the month, with Vitality after them).
+- **The 👾 card's choices** (Automatic, Pick date, the time) have no boxes: they are words in bubble writing you can click. The one in use has a green line under it, a quarter dimmer than before.
+- **The day boxes:** nothing lies on anything else. The date and work times are at the top, the day's emoji have their own space under them, and the 👾 sits low at the bottom of its day. In a small window or on the phone the emoji get smaller to fit.
+
+## Tidier top row, a Life tab and a lighter month (2026-12-14, both apps)
+
+*Where this differs from the sections above, this is how it is now.*
+
+**The top of the Calendar.**
+- The date and the time are on one line: **MON 14th December(12)  2026  09:30:00** (the day in short; the month's number against the month). Scrolling to another month changes only the month, its number and the year. **Click or tap that line to go to today.**
+- **PC:** a **Today** button sits just above the day heading at the top of the left column. **Year** and **Life** are two buttons beside the date (Life is no longer in the top bar).
+- **Phone:** the Today button is gone. **Life** is a new tab at the bottom: the year in colour first, swipe (or tap) for your months.
+- The line "Click a day to see it" is gone.
+
+**The 👾 card.** **👾 Automatic**, **📅 Pick your own date** (the phone: **📅 Pick date**) and **🕒** are plain words like the date, with a white light under the one in use; while you are picking a date, only that one is lit. Click the time to type over it, then ✓ (or Enter) to finish. Nothing drops down, and the number pad is gone.
+
+**The sections.** No boxes round To do, Record, Skin care or Supplements, and much less space between them. Each **To do** row is one line, the emoji against the edge; on the PC, rest the pointer on a title to see when it was last done.
+
+**The phone's page.** As you scroll down, the sections slide up over the month first, then the month snaps a little smaller (a quarter as much as before; no animation). Scroll back to the top to make it whole again. **Swipe the sections to the left for Vitality**, on its own page; swipe right to come back.
+
+## The companion holds one pose, moves slowly in it, and has his whole head (2026-12-14, both apps)
+
+*Where this differs from the sections above, this is how it is now. Asked by voice: the top of his head is not showing; show truly how he is feeling; don't keep changing the way he stands and moves; let him move slowly, in a way that suits the words.*
+
+- **The top of his head was being cut off** in every pose. The recording was fine: the cutting-out left a whole strip at the top of the screen out, to hide the two buttons over it. Now only the two buttons are left out, the picture starts above his hair, and all 28 clips were cut again.
+- **One pose for what he feels.** The first thing affecting him decides it (the habits that cost points come first); with nothing in particular, his mood does. The words still pop up round him, but he no longer changes pose with each one. The pose changes only when what he feels changes, fading over 0.7 seconds.
+
+  | With nothing in particular | He |
+  |---|---|
+  | **Radiant** | laughs, hands by his cheeks |
+  | **Strong** | stands proud, hands on hips |
+  | **Steady** | stands easy with a soft smile |
+  | **Run down** | rubs the back of his neck |
+  | **Drained** | stands arms crossed, mouth turned down |
+  | **Out cold** | head tipped, eyes down, grey, with Zs |
+  | **Nothing recorded** | dozes, eyes down, with Zs |
+
+- **He moves slowly in it** (the poses are nearly still pictures, so the movement is made by the app): light rises when delighted, a slow chest-out when proud, easy breaths when calm, a long sigh when tired or stressed, a slow sink when drained, nodding off when asleep, a gentle rock when loose, a slow push when flexing. Nothing shivers.
+- **The two small portraits** (a week ago, could be) stand in their mood's pose too.
+- In the code (the same on both apps): `companionLook` and `moodLook` in `CompanionFeelings.kt`, `motionAt` in `PosePack.kt`, the drawing in `PoseAvatar.kt`; which movement each pose has is `motion` in `tools/poses/looks.json`.
+
+## Garlic is now "Chopped garlic and honey" (2026-12-14, both apps)
+
+- The evening supplement **Garlic** is named **Chopped garlic and honey**. Its ticks, its points (also ones you set yourself) and your own "!" note stay with it.
+- Its "why" text and its "!" popup now mention the honey, and that honey is mostly sugar.
+- Ask ME still understands "I took my garlic".
+
+## Clove is now "Clove and black pepper" (2026-12-17, both apps)
+
+*Asked by voice: add clove and black pepper together, as they are being chewed raw.*
+
+- The evening supplement **Clove** is named **Clove and black pepper**. Its ticks, its points (also ones you set yourself) and your own "!" note stay with it.
+- Its line on the card, its "why" text and its "!" popup say it is chewed together with black pepper. They carry the pepper's own caution too: piperine can raise how much of some medicines the body takes in, so ask a pharmacist if you take regular ones.
+- It is still one clove, and nothing is counted for the pepper in the safety check (no amount is set).
+- Ask ME still understands "I took my clove".
+- In the code: `Supplement.CLOVE` in `Supplements.kt` (the same on both apps), `RENAMED_DOSES` in `VitalityInsights.kt` keeps points given under the old name, the "!" text is `SupplementProduct.CLOVE_CHEWED` in `SupplementInfo.kt`.
+
+## Closing ME, and opening it twice (2026-12-14, PC)
+
+- The window goes the moment you close it. If Java is slow to finish behind it, the program is ended after 1.5 seconds.
+- Opening ME while it is already open brings that window to the front. No second copy starts.
+
+## Score lines (2026-12-14, both apps)
+
+- Under the picture on **Vitality** there are four lines: the day picked on the Calendar, **3 days**, **7 days**, and a longer stretch you press to change (Month, 3 months, All).
+- **Green** is what you earned, with its points above it. The line's full length is what the stretch could have given (100 a day).
+- **Red** goes back from the end of the green by what bad habits took off, with its points above it. No bad habit, no red.
+- The number on the right is the total: green less red. A missed dose or skipped evening is not red; it just leaves the green shorter.
+
+## Rest nights on Skin care (2026-12-14, both apps)
+
+- The rest nights between two evenings are shown faded, with their dates: between the rows on the PC, under the row on the phone.
+
+## Picking another day (2026-12-16, both apps)
+
+*Asked by voice: dim today's glow a little when another date is picked, show a small animation going to that date and give it a white neon glow, so it is clear which is picked; take away the date block over the left column with its Today button; let the date at the top follow the day picked.*
+
+- Press a day: a white light with a short tail flies to it from today (about half a second). The day picked lights up fully, with a **white neon glow** round the inside of its box. Today stays lit, about a third dimmer.
+- Pick another day and the light flies on from one to the next. Press today and it flies back. Today never has the neon glow.
+- **The date at the top** (PC1.1.4, phone 0.1.3) names the day picked, with its own month and year. **Press it to go back to today.** With today picked it is as before: today's date, with the month following the grid as you scroll.
+- **The date block above the sections is gone** on both apps, with its ‹ › arrows and the PC's Today button (PC1.19 and 0.36, retired, never reused).
+- In the code: `DayLight.kt` (`dayLightOn`, `dayNeonOn`, `drawMovingLight`) and `SelectedDay.kt` (`PICKED_GLOW_LAYERS`), the same on both apps; `headerTitle` in `CalendarTitle.kt` and `HeaderText.kt`.
+
+## Skin care: UV in the title, coming evenings, rest nights (2026-12-16, both apps)
+
+*Asked by voice: check the order copes with a missed night, show today's, tomorrow's and the day after's UV in the Skin care title, drop further evenings down from the title, and show rest days as an "R" in the middle.*
+
+- **UV** for today, tomorrow and the day after sits in the middle of the Skin care title, today's bigger (green low, amber moderate, red high). Nothing shows without a forecast.
+- **Press the title** (▾) to drop down the next seven evenings, each with its product or "Rest" and its UV. On the PC the faded evenings under today give way to the list while it is open.
+- **Phone:** each rest night between two evenings is an **R** in the middle, with the day of the month under it; three or more are one R with "×3".
+- A product you add is listed but not put into the order yet.
+- In the code: `ui/SkinAhead.kt` (PC), `SectionsContent.kt` `SkinHalf` (phone), `care/UvForecast.kt` (phone's forecast), `SkinState.removed` and `.town`.
+
+## Phone: Settings as a half panel, seconds on the top row (2026-12-16)
+
+*Asked by voice: Settings should show only half, with the page still behind it, and go away on a swipe, a press beside it or Back; the top row should keep only the seconds, on the left under the phone's clock.*
+
+- **Settings** comes out from the left over half the screen. Press the page beside it, swipe left or press Back to put it away.
+- **The ☰ menu** had no way to be shut without choosing something (it filled the screen and Back closed the app). It now leaves a quarter of the page showing, and shuts the same three ways. A swipe over the page still doesn't open it.
+- **Top row:** the seconds only, just before the day (the hour and minute are on the phone's own clock above). The PC keeps its full clock.
+- In the code: `ui/menu/SidePanel.kt`, `ui/settings/SettingsScreen.kt`, `CalendarTopBar.kt`; `PhoneSidePanelTest` draws and presses them at the phone's size.
+
+## Today's light, the day just left, and the 👾 words (2026-12-21, both apps)
+
+*Asked by voice: after midnight the previous date had the brighter glow; today should always have the white neon light, the previous date a slightly faded one that carries on from the right and fades off to the left (as if the light had moved on), today's light 5% lower, the same on the phone; the 👾 "Automatic / Pick your own date" words on the phone should look like the PC's; the line under them on the PC a bit slimmer.*
+
+- **What was wrong:** from midnight to 03:00 the cards (Supplements, Skin care…) still follow yesterday, and the light took that day for one you had picked by hand: full light and a neon glow on yesterday, less on the real today. Now a day the page selects by itself is **no pick: the light stays on today.** A day you pick by hand is still lit in full with its neon glow.
+- **Today's light is 5% lower** (95% of what it was; while another day is picked, today keeps 65% of that).
+- **The day just left** (from midnight until 06:00; on the PC only if ME was running through midnight, on the phone always) keeps a fainter light that is strongest at its **right-hand edge**, next to today (about 70% of full), and **fades off to nothing at its left**. It has no neon glow, and it is never brighter than today.
+- At midnight the light changes to the new day at once; it does not fly across.
+- **The 👾 words on the phone** now use the PC's lettering (size 14, semi-bold, white glow) and the same soft neon line under the one in use. On both apps that line is a bit slimmer (70% as thick).
+- Still different: the phone's own font (Roboto) against the PC's, the size of the glow round the letters (in screen pixels on both, so smaller on the phone's sharper screen), and the label "Pick date" on the phone against "Pick your own date" on the PC.
+- In the code: `DayLight.kt` (`TODAY_LIGHT`, `lightDayOf`), `SelectedDay.kt` (`trailing`, `TRAIL_STOPS`), `LastNight.kt` (`LAST_NIGHT_STRENGTH`), `neonUnderline(thickness)` and `NEON_WORD_LINE_THICKNESS` in `NeonFrame.kt` / `GlassButton.kt`, `neonWordStyle()` on the phone; tests `DayLightUiTest` (pictures `small_hours_light`, `midnight_light`) and `PhoneNeonWordTest`.
+
+## Skin care: the earlier evenings, with their ticks (2026-12-21, PC only)
+
+*Asked by voice: "sometimes I want to scroll a little bit up" on the Skin care card, a button at the side of the box to slide up and down through the earlier skin-care dates even in the small box, "because I'm not able to see if I've ticked it off, which is very bad … I did something and then it is not showing up, so I don't know if it's a bug".*
+
+- **Not a bug, but a gap.** The card only ever had **one tick: the day picked on the Calendar**. The evening above it was a faded name with no tick, and evenings nobody ticked were folded into a thin faded "rest" line, so you could only see what you had ticked by picking each day in turn. (Your saved record is right: a tick given late is kept and shows at once, even while the phone is away.)
+- **The clock button** (**PC1.5.23**), beside the ⚙ on the Skin care title, opens the **earlier evenings** (**PC1.5.24**) above the day's row: five at a time, the evening just before the day on show at the bottom and older ones above. Press it again to put them away. It starts shut every time.
+- **Each row:** the date ("Wed 16 Dec"), what that evening was (the product, or a faded **Rest**), and its tick. A **green ✓** means ticked. An evening with a product on it that **nobody ticked is shown softer, with an empty tick**. Press an empty tick to give it late, press a green one to take it back (the same as on the day's own row, so the plan re-plans the nights after it).
+- **Going back:** roll the **mouse wheel** over the list, **drag the bar** at its right edge, or press **▲** (**PC1.5.24.1**) / **▼** (**PC1.5.24.2**) to move three evenings at a time. It goes as far back as your routine does (at most a year). Picking another day on the Calendar brings it back to the newest evenings. *(Since 2026-12-22 the bar and ▲ ▼ are gone: a slider down the card's left does their job, see the last section.)*
+- **A later day picked:** evenings still to come, and rest nights, have no tick to press (as on the day's own row); tonight does.
+- While the list is open the card does not show the faded last evening or the "rest" line above the day's row (the list has them already). Nothing else on the card moves.
+- The phone is **not** changed (its Skin care shows one day at a time with arrows). The list also does not change what is saved or sent to the phone: ticks from it go through the same path as every other tick.
+- In the code: `ui/SkinHistory.kt` (`SkinHistoryButton`, `SkinHistoryList`, `skinHistory`), hooked into `SkinCareCard.kt`; tests `SkinHistoryTest` (pictures `skin_history_pc`, `skin_history_in_page`, `skin_history_later_day`).
+
+## A new day at midnight, and the full day name at the top (2026-12-21, both apps; the name on the PC only)
+
+*Asked by voice: "I told you to keep it on the previous date, but I want everything on the left side column to be updated when it reaches the new day. And at the top, we can have the day in full, not just MON. Maybe on the phone it'll be different, make it short, but on the PC it can be long and not all in capital — only the first letter in capital."*
+
+- **The new day now begins at midnight, not at 03:00.** Since 2026-11-28 the cards stayed on the evening before until 03:00, so a late night was not cut short. Now at **00:00** everything on the PC's **left column** goes on to the new day by itself: **To do, Record, Skin care, Supplements** and the **date at the top**. What you tick after midnight goes on the new day.
+- **A day you picked by hand stays** where it is at midnight (only a day nobody had picked follows).
+- **To tick last night's evening after midnight:** press that day's box on the Calendar, or use the Skin care card's clock button (PC1.5.23, the earlier evenings) and press its empty tick.
+- **The phone follows too.** The rule is one shared file on both apps, so the phone's Supplements and Skin care, "Ask ME" (for example "complete evening vitamins") and the Kindle page also go by the new day from midnight. (The Calendar's light had been made to stay on today in the small hours earlier today; now the cards agree with it.)
+- **To put the old 03:00 back:** one number, `CARE_DAY_STARTS_AT_HOUR` in `CareDay.kt` (3 instead of 0), on both apps.
+- **The date at the top of the PC's Calendar** now says the day in full, with only its first letter a capital: **Thursday 15th October(10)  2026** (it was "THU 15th October(10)  2026"). It is made smaller if the window is narrow, as before.
+- **The phone's top row keeps the short day** ("THU 15th ..."), for its narrow screen.
+- **Not changed:** the day letters above the month grid ("MON TUE WED ...") are still short on both apps. Say if you want them in full on the PC too.
+- In the code: `CareDay.kt` (`CARE_DAY_STARTS_AT_HOUR`, identical on both apps), `CalendarTitle.kt` (`calendarTitle`); tests `CareDayTest` (both apps), `MidnightUiTest`, `CalendarTitleTest`, `PageHeaderTest` (the longest heading, "Wednesday 30th September(9)  2026", still fits beside the buttons in the smallest window, 1060 dp), phone `VoiceAssistantTest`.
+
+## Skin care: scrolling, fixing a missed tick, and Alpha Arbutin (2026-12-21, both apps)
+
+*Asked by voice: "I'm still not able to scroll the skincare routine … even though I did glycolic acid yesterday, it's coming up today … make sure that they are both corresponding with the same information … I also have a new skincare to add: alpha arbutin 2% plus HA."*
+
+- **What happened with the glycolic toner.** Sunday 20 December's evening was planned as the toner and **nothing was saved for it, on the PC or the phone**. An evening with no tick counts as not done, so Monday offered the toner again. (A tick records the product the plan has for that evening; if you used something else, change it with the pencil.)
+- **PC: roll the mouse wheel over the Skin care rows.** Up opens the earlier evenings and goes back through them; down comes forward, and one more turn at the newest puts them away. If the left column is scrolled down, it goes back to its top first. The clock button still does the same.
+- **PC: every earlier evening now has a pencil** beside its tick, to change what it really was. A product picked for a day gone by counts as used.
+- **A rest evening has a faint tick (both apps).** Before, there was nothing to press. It asks **"what did you use?"** and records it.
+- **The phone tells the PC at once** after anything is changed on its Skin care or Supplements (before, the PC learnt at its next check, and missed it if the phone slept first). If the PC cannot reach the phone (the VPN), the phone sends the data itself. The two must be on the same Wi-Fi.
+- **The Ordinary Alpha Arbutin 2% + HA** is in the routine on both apps, code **A** (light blue). The serum nights now go round **niacinamide, alpha arbutin, Vitamin C, then niacinamide with Vitamin C**. It only enters the plan from 21 December, so earlier evenings read as before. It can be taken off and put back with the ⚙, like the others.
+- Where it sits in the turns is a choice made here; say if you want it more often, or on the same night as another serum.
+- **The day's row on the PC, in the order you gave (later that evening):** date, that day's **UV**, the letter and name, the **!** straight after the name, **+30** half-way along, then the **pencil** right beside the **tick**. An evening still to come has a faint tick that says when it can be pressed.
+- **Neon letters (both apps):** the coloured squares are gone; the letter itself glows in the product's colour, everywhere it appears.
+- **The UV has left the title** (PC): each date now carries its own figure after it. Before, the title showed three: today, tomorrow and the day after. Say if you want those back as well.
+- **The ! window no longer darkens the screen** (PC): a fine line in the product's colour frames it instead.
+- The phone's row is **not** rearranged yet: that part of the message stopped half-way.
+- In the code: `SkinCare.kt` (`Product.ARBUTIN`, `SkinCareRules.ARBUTIN_FROM`, `nextSerum`), `SkinProducts.kt`, PC `SkinHistory.kt` (`mouseWheel`), `SkinCareCard.kt` (`RestTick`), phone `SectionsContent.kt`, `DesktopLinkHost.careChanged`; tests `SkinArbutinTest`, `SkinHistoryTest`, `PhoneCalendarSectionsTest`, phone `CareRepositoryTest`.
+
+## Skin care: a slider down the left, and clearer emojis on days ahead (2026-12-22)
+
+*Asked by voice: "Only for skincare on the PC, I want there to be like a slider button where I can just click on it and slide it. And it'll be on the left side of it." And, about the emojis on future dates (the water change, a haircut): "Let's only dim the brightness by 75% … from 100, we'll do it to 75%."*
+
+- **The slider (PC only, PC1.5.28)** runs down the **left side** of the Skin care card: a round white button on a thin line, resting at the bottom.
+  - **Click it and slide up:** the earlier evenings open above tonight, and the further up you slide the further back you go; at the very top are the oldest.
+  - **Slide it to the bottom** to put them away. **A click** on the button alone opens or shuts them too, and a press higher up the line jumps straight there.
+  - It also moves to show where you are when you use the mouse wheel instead.
+- **It replaces the ▲ ▼ buttons and the bar on the right** of that list (PC1.5.24.1 and .2 are retired), so the list's ticks now sit in line with tonight's. The mouse wheel and the clock button work as before.
+- **Emojis still to do are now at 75% strength (both apps)**, up from 33.6%: the water change, a haircut and the like on days ahead, and anything else not done yet. Done ones stay at full strength.
+- In the code: `SkinHistory.kt` (`SkinSlider`, `skinSliderAt`, `skinSliderRow`), `SkinCareCard.kt` (`slideTo`), `SHADED_EMOJI` (PC) and `SHADED_EMOJI_ALPHA` (phone); tests `SkinHistoryTest`, `BrightnessSettingsTest`, phone `DayEmojisTest`.
+
+## Phone: the month stays small (2026-12-22, phone only)
+
+*Asked by voice: "when I scroll this bottom part of the page … to make the top half get smaller, this is not good because it's very glitchy and its animation is not smooth. So instead, let's stop this and let's just have the calendar be that small size and the bottom be the normal size."*
+
+- The phone's month is **always the size it used to shrink to** (week rows of 44 dp; a whole one was 49). It never grows or shrinks now.
+- The part under it (To do, Record, Skin care, Supplements) **just scrolls**, under the white line. Nothing slides up over the month.
+- A day's box still shows its number, points, shift times, emoji and 👾.
+- The Vitality page (swipe left), **Today** and the 👾 section work as before. On a short screen (the phone on its side) the page scrolls as one, also with the small month.
+- In the code: `ui/calendar/CalendarSquish.kt` (`SplitCalendarPage`, `SMALL_MONTH_ROW_DP`, `SMALL_MONTH_LINE_MARGIN_DP`; the name is the old one), `CalendarScreen.kt`.
+
+## Vitality: the counts are back at the top (2026-12-22, both apps)
+
+*Asked by voice: bring back the box at the top of Vitality that shows how long ago each thing was last done, how many days until it is allowed again, when the gym was last done and how long the current run is. It had gone with the Habits section on 12-09, when that was taken off so the companion could be seen.*
+
+- **A small box right under the Vitality title** (PC1.15.37, phone 0.33.37), one line per habit, in your habits' order:
+  - **The streak habit**: how many days in a row, counting today.
+  - **Every other habit**: **today**, **yesterday**, **N days ago** or **never**.
+  - **The habits of the month rotation** also say when they are next allowed: **OK now · N left** (in their month, with the month's limit not used up) or **again in N days** (**OK in N days** if never done). That counts to the 1st of their next month.
+- **The gym** counts the later of the Gym habit and the last workout saved in the Gym.
+- **Also fixed on the PC:** a workout synced from the phone now counts straight away. Before, the Calendar kept the workouts it had when it was opened, which also held back the card's gym points until you left the page and came back.
+- **Which habits show:** those with *show in Information* on, once they have been recorded (the rotation's always). A habit you have never recorded appears the first time you record it.
+- **Folded down to one row**, the card hides the box with everything else.
+- **One thing to know about the streak:** any habit marked as *Linked* to the Calendar ends it on the day it is recorded. Set a habit to **Do Not Link** on the phone if it should not.
+- In the code: `Counts.kt` (`countRows`, `countAgain`) and `CountsBox.kt`, the same files on both apps (`logic/` and `ui/` on the PC, `vitality/` and `ui/vitality/` on the phone); `DesktopStore.vitalityCounts`, `CalendarPage.kt` (`trainedDays`), phone `VitalityCard`; tests `CountsTest`, `VitalityUiTest`, `PhoneVitalityContentTest`, `PhoneRotationParityTest`, `CalendarEditsUiTest`, phone `CalendarPointsWiringTest`.
+
+## Skin care: missed evenings, nothing faded, and the wheel on the slider only (2026-12-23)
+
+*Asked by voice: an evening not ticked before midnight turns into "rest". Show a slightly red "!" beside it that says what was meant to go on and can put it back. Don't fade rest nights or coming evenings. Only let the mouse wheel move the evenings while the pointer is on the slider.*
+
+- **A missed evening reads "Rest" with a slightly red !** (PC1.5.29, phone 0.23.21 to 0.23.25). It is on the day's own row, on the thin "rest" line of the wheel (phone: beside the "R"s), and in the earlier and coming evenings. A rest night the plan chose has none.
+  - **PC:** rest the pointer on the ! to see what was meant to go on. Click it, then click that product.
+  - **Phone:** tap the !, then tap the product.
+  - It is then recorded as used that evening, ticked, and the nights after it are planned from it. The tick and the pencil still work as before.
+  - An evening counts as missed once midnight has passed without a tick.
+- **Nothing is faded on the Skin care card now**: rest nights, the evening before and the coming ones are at full strength. The faint ✓ on a rest night or a day still to come stays faint, because there is nothing to tick yet.
+- **PC: the mouse wheel moves the earlier evenings only while the pointer is on the slider** down the card's left. Anywhere else over the card, the rows included, the wheel scrolls the column as usual. Dragging the slider and the clock button work as before.
+- In the code: PC `MissedMark` (`SkinCareCard.kt`), `SkinWheel.kt`, `SkinHistory.kt`, `SkinAhead.kt`; phone `CareCards.kt`, `SectionsContent.kt`; tests `SkinHistoryTest`, `SkinCareItemsUiTest`, `PhoneCalendarSectionsTest`.
+
+## Skin care: one list when opened, "Today", and a thinner line (2026-12-23)
+
+*Asked by voice: "when I open [the skin care] to make it wider … it's split in two halves … I don't know what it is … it should have just one date." Also: the present day should say "Today" with a tiny white neon line under it, like Automatic's but thinner (and Automatic's thinner too), and "Rest" a little less faded, at 75%.*
+
+- **Opened, the PC Skin care card is one list:** the earlier evenings, the day picked, then the ones after it, with every date once and in the same columns. The title adds the coming week to it; the slider or the clock button adds the earlier evenings. The slider now moves the whole list. An evening still to come has no pencil or tick. Shut, the card is the small wheel as before.
+- **Today** reads "Today" with a thin white neon line under it. In the PC list, a day from another month reads like "30 Nov". The phone shows a date only on a rest night and in the coming list, so that is where its "Today" appears.
+- **"Rest" is at 75% brightness** on both apps.
+- **The line under 👾 Automatic and Pick your own date is thinner** (0.45 of the usual line, it was 0.7), on both apps.
+- **Phone:** with the coming evenings dropped down, the row no longer repeats the next one beside the day.
+- In the code: PC `SkinList` (`SkinHistory.kt`), `SkinDate` (`SkinCareCard.kt`), `SkinWheel.kt`; phone `SectionsContent.kt`; `NEON_WORD_LINE_THICKNESS` (both `GlassButton.kt`).
+
+## Skin care: scrolling stays inside the small box (2026-12-24, PC)
+
+*Asked by voice: the skin care should scroll when it is small, and made bigger it should not be two halves.*
+
+- **Going back keeps the box the same size.** Slide the button up, or turn the mouse wheel on the slider, and the small card shows the evenings before, with their ticks and pencils; nothing under it moves. Slide to the bottom (or wheel down past the newest) and it is the small wheel again.
+- **The whole slider now works.** Half of it had stood outside the card, where the pointer could not hit it. It is inside now and runs the full height of the evenings beside it.
+- **Opened by the title it is still one list**, and going back through it no longer makes it taller. The clock button takes it back to the five evenings before the day.
+- In the code: `SkinCareCard.kt` (`showEarlier`, `wheel`), `SkinHistory.kt` (`SkinList`, `SkinSlider`, `SKIN_SMALL_ROWS`); tests `SkinHistoryTest`.
+
+## Vitality: habits by emoji only, and what's due (2026-12-24)
+
+*Asked by voice: take the habit names off Vitality ("it's kind of a giveaway"), leaving only the emoji; and bring back the fuller information from the start (how long since, how many days left, when next) in a new, better format.*
+
+- **No habit is named on screen any more, on PC or phone.** The Vitality card and its windows (the monthly limits in ⚙ too), the day's lines, "from …" under the companion, "What to change", "Where I'm low", the Record's hover tips, the Year page, the Kindle page, the phone's habit screens and its habit notification all show the emoji alone. The name is still typed in the habit's editor on the phone, and Copy data still names them (it is text for an AI to read).
+- **The box at the top of Vitality has three columns**, one row a habit:
+  - **Since:** "today", "yesterday" or "12 days", with the date under it. The streak shows its days in a row.
+  - **Days left:** for a habit with a monthly allowance, the days still to wait; a green 0 means now.
+  - **Next:** "Now", with how many of this month's days are free ("1 of 4 left"), or the date it opens and its weekday.
+  - The other habits show their total there instead, where they are set to ("5 in all", "42 in the last 92 days").
+- **PC: the slider on the Skin care card has no hover tip now** (it came up over the evenings being slid through).
+- In the code (both apps): `Counts.kt`, `CountsBox.kt`, `habitFace` (`Escalation.kt`); tests `CountsTest`, `NoHabitNamesUiTest`.
+
+## A new way of scoring (2026-12-25, both apps)
+
+*Asked by voice: the gym, meditating and stretching should be bonus points above 100 and the rest a baseline of 100, because they don't happen every time; the ☁️ should be on for a new day unless something that is a minus or 0 is recorded, with a blue neon on the Record; a break can be set for a habit, after which it costs nothing; alcohol always costs.*
+
+- **A full day is 100.** The vitamins, the skin care and the repeating things share it, as before. The bonus things (💆 🧖) and other healthy habits can fill a gap but don't go past 100.
+- **On top of the 100:** a gym day (a saved workout, or 🏋️) and 🧘 🤸, +10 each, more when repeated within a week. So a day can read 130.
+- **A minus habit** comes off the day first; then what goes on top is added.
+- **Breaks:** under a minus habit on the Record is a ⏳ (PC1.4.21, phone 0.35.5). Choose 1 week to 1 year, or No break. Done before the break is over it costs its points; after it, 0. **⏳ 84d** is the days still to go and **⏳ ✓** means the wait is over. The top box of Vitality counts the same days down. One habit starts with 3 months; the others have none until you set one. **🍷 always costs** and has no ⏳. The phone and the PC share the breaks.
+- **☁️ on the Record** is lit blue on every day that counts, a new day included, before anything is recorded (new on both; on the PC it is never pressed). Only a minus or a 0-point record puts it out. 🏋️ 🧘 🤸 and other healthy habits no longer do, which replaces the note of 12-22 about Linked habits.
+- **The PC now scores habits as the phone does** before you choose: a minus if it breaks the streak or its name says so, +10 if its name is a healthy one. Before, the PC gave most of them 0.
+- In the code (both apps): `Escalation.kt` (`countsOnTop`, `breakKept`, `BREAK_CHOICES`), `Vitality.kt` (`total`), `VitalityScore.kt`, `PrivateHabits.kt` (`defaultBreakDays`), `StreakDays.kt` / `StreakDesignation.kt`, `LinkProtocol.kt` (`habit.break`), `VitalityStore.breaks` / `VitalityRepository.breaks`, `CalendarPage.kt` (`BreakMark`), `SectionsContent.kt` / `JournalHost.kt` (`recordLit`); tests `ScoringRulesTest`, `RotationTest`, phone `ScoringRulesPhoneTest`.

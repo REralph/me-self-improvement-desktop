@@ -114,7 +114,7 @@ internal fun verdictIcon(verdict: Verdict): String = when (verdict.severity) {
 
 /**
  * The "!" popup: what the supplement is, why it is usually taken, its other benefits and what is good to know — and, at the top, a box for the
- * user's own reason for taking it (kept on this PC, as they type). For something added with the + button it also shows the dose Mimi worked out
+ * user's own reason for taking it (kept on this PC, as they type). For something added with the + button it also shows the dose ME worked out
  * and where that stands against the limit, lets a one-dose supplement move to another time of day, and removes it (two presses, since its ticks
  * and note go with it). [checks] are the day's totals, so the ones about this supplement can be shown.
  */
@@ -187,7 +187,7 @@ internal fun SupplementInfoDialog(target: InfoTarget, mine: CustomSupplementStor
     )
 }
 
-/** The dose Mimi worked out for an added supplement, where it goes in the day, and (for a one-dose one) a choice of time. */
+/** The dose ME worked out for an added supplement, where it goes in the day, and (for a one-dose one) a choice of time. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun YourDose(custom: CustomSupplement, mine: CustomSupplementStore, checks: List<CheckLine>) {
@@ -228,14 +228,14 @@ private val QUICK_INGREDIENTS = listOf(
     Ingredient.VITAMIN_C, Ingredient.IRON, Ingredient.CALCIUM, Ingredient.VITAMIN_B12, Ingredient.SELENIUM, Ingredient.VITAMIN_E, Ingredient.FOLIC_ACID, Ingredient.BIOTIN,
 )
 
-/** The units offered for an amount of something Mimi doesn't know. */
+/** The units offered for an amount of something ME doesn't know. */
 private val GENERIC_UNITS = listOf("mg", "µg", "g")
 
 /**
- * The + window: add a vitamin or supplement by its name and how much of it is taken a DAY. Mimi recognises the name (or a quick-add choice), and works out
+ * The + window: add a vitamin or supplement by its name and how much of it is taken a DAY. ME recognises the name (or a quick-add choice), and works out
  * how to split the amount over the day, when each dose goes (around what is already in the routine), whether to take it with food, and where the day's
- * total then stands against the published limit — all shown under "What Mimi works out" before anything is added. The split and the time can be
- * chosen instead of left to Mimi. A ready-made product (Wellman Original) is added as the pack says. Something Mimi doesn't know is added with no limit
+ * total then stands against the published limit — all shown under "What gets worked out" before anything is added. The split and the time can be
+ * chosen instead of left to ME. A ready-made product (Wellman Original) is added as the pack says. Something ME doesn't know is added with no limit
  * to check, at the time and amount you give. [lines] are the built-in tablets for a day (worst case: the zinc tablet taken), which the total is added to.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -263,7 +263,7 @@ internal fun AddSupplementDialog(mine: CustomSupplementStore, lines: List<DoseLi
         title = { Text("Add a vitamin or supplement") },
         text = {
             Column(modifier = Modifier.devRef("1.8.9", "Add supplement window", window = true).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Type what you take and how much a day. Mimi works out the rest.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Type what you take and how much a day. The rest is worked out for you.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Quick add", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.devRef("1.8.9.2", "Quick add choices")) {
                     SupplementProduct.entries.filter { it.name !in addedAlready && it !in CustomSupplementStore.PROMOTED }.forEach { p ->
@@ -302,14 +302,14 @@ internal fun AddSupplementDialog(mine: CustomSupplementStore, lines: List<DoseLi
                     }
                     Text("How many doses?", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.devRef("1.8.9.4", "Doses a day choice")) {
-                        FilterChip(selected = doses == null, onClick = { doses = null }, label = { Text("Mimi decides (${preview.doses})") })
+                        FilterChip(selected = doses == null, onClick = { doses = null }, label = { Text("Automatic (${preview.doses})") })
                         (1..3).forEach { n -> FilterChip(selected = doses == n, onClick = { doses = n }, label = { Text("$n") }) }
                     }
                 }
                 if (preview.doses == 1) {
                     Text("When?", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.devRef("1.8.9.5", "Time of day choice")) {
-                        FilterChip(selected = slot == null, onClick = { slot = null }, label = { Text("Mimi decides") })
+                        FilterChip(selected = slot == null, onClick = { slot = null }, label = { Text("Automatic") })
                         listOf(Slot.MORNING, Slot.MIDDAY, Slot.EVENING).forEach { s -> FilterChip(selected = slot == s, onClick = { slot = s }, label = { Text(s.short()) }) }
                     }
                 }
@@ -335,7 +335,7 @@ internal fun AddSupplementDialog(mine: CustomSupplementStore, lines: List<DoseLi
     )
 }
 
-/** The "What Mimi works out" box of the + window: the doses and times, any notes, and the day's total against its limit. */
+/** The "What gets worked out" box of the + window: the doses and times, any notes, and the day's total against its limit. */
 @Composable
 private fun WhatMimiWorksOut(
     preview: com.example.a2desktop.logic.SupplementPreview,
@@ -347,19 +347,19 @@ private fun WhatMimiWorksOut(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .devRef("1.8.9.6", "What Mimi works out")
+            .devRef("1.8.9.6", "What gets worked out")
             .background(Color.White.copy(alpha = 0.05f), RoundedCornerShape(10.dp))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text("What Mimi works out", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+        Text("What gets worked out", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
         if (name.isBlank()) {
             Text("Type a name above, or pick a quick-add choice.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@Column
         }
         if (matched == null && product == null) {
             Text(
-                "Mimi doesn't have limits for \"${name.trim()}\", so it can't check the amount — follow the pack. It goes in the morning with food unless you pick a time.",
+                "There are no limits here for \"${name.trim()}\", so the amount can't be checked — follow the pack. It goes in the morning with food unless you pick a time.",
                 style = MaterialTheme.typography.bodySmall,
                 color = CautionColor,
             )
@@ -367,7 +367,7 @@ private fun WhatMimiWorksOut(
         if (matched != null && daily <= 0) {
             Text("Add the amount a day to see the dose and the check.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        // (When Mimi split it itself, the note below already says so.)
+        // (When ME split it itself, the note below already says so.)
         if (matched != null && daily > 0 && preview.doses > 1 && preview.notes.none { it.level == NoteLevel.INFO }) {
             Text("•  ${preview.doses} doses of ${amountText(daily / preview.doses, matched.baseUnit)} a day.", style = MaterialTheme.typography.bodySmall)
         }

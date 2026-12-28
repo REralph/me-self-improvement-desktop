@@ -36,7 +36,7 @@ import kotlinx.serialization.json.Json
 // that let the app read the mailbox live in a separate file (see FileTokenStore), so this file holds no secrets.
 
 /** The user's own mailbox: the first section of the page until another is added. */
-const val DEFAULT_JOBS_ACCOUNT = "robinson8@gmail.com"
+const val DEFAULT_JOBS_ACCOUNT = "user1@gmail.com"
 
 /** The Gmail search that finds mail about applications. Wide on purpose: the rules in classifyEmail decide what really is one. */
 fun jobsQuery(lookbackDays: Int = 365): String =
@@ -87,7 +87,7 @@ internal data class JobsFile(
     /** The stage boxes the person lit (true) or dimmed (false) by hand, per job key; these win over what the emails and folder say. */
     val marks: Map<String, Map<JobStatus, Boolean>> = emptyMap(),
     val hidden: List<String> = emptyList(),
-    /** Jobs the person deleted from Mimi's list for good (the bar's Delete): unlike [hidden] the "Show hidden" button does not bring these back. Folders on disk are never touched. */
+    /** Jobs the person deleted from ME's list for good (the bar's Delete): unlike [hidden] the "Show hidden" button does not bring these back. Folders on disk are never touched. */
     val deleted: List<String> = emptyList(),
     /** The number each folder job was given (never changes, never reused, kept even if the folder goes away), by the job's key. */
     val numbers: Map<String, Int> = emptyMap(),
@@ -118,6 +118,8 @@ class JobsStore(
     /** The folder holding one folder per job (shown on the page, opened by its button). */
     val jobsFolder: File? = null,
     private val lookbackDays: Int = 365,
+    /** Whether the folders are looked at while the store is being made. The real app says no and calls [scanInBackground], so its window isn't kept waiting. */
+    scanNow: Boolean = true,
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val lock = Any()
@@ -163,8 +165,18 @@ class JobsStore(
     val appFolder: File? get() = clientFile?.location?.parentFile
 
     init {
-        refreshFolders()
-        checkSetup()
+        if (scanNow) {
+            refreshFolders()
+            checkSetup()
+        }
+    }
+
+    /** [refreshFolders] and [checkSetup] on the store's own background thread; the page fills in when they are done. */
+    fun scanInBackground() {
+        scope.launch {
+            refreshFolders()
+            checkSetup()
+        }
     }
 
     // ---- reading what is there ----
@@ -449,8 +461,8 @@ class JobsStore(
     fun unhideAll() = update { f -> f.copy(hidden = emptyList()) }
 
     /**
-     * Deletes every job in [keys] from Mimi's list for good: they stay gone (a rescan or "Show hidden" does not bring them back), their own status
-     * choice is forgotten, and a folder job's number stays reserved and is never handed to another job. Only Mimi's own file changes — a job's
+     * Deletes every job in [keys] from ME's list for good: they stay gone (a rescan or "Show hidden" does not bring them back), their own status
+     * choice is forgotten, and a folder job's number stays reserved and is never handed to another job. Only ME's own file changes — a job's
      * folder on disk is never touched, so deleting a folder job here does not delete its folder.
      */
     fun deleteAll(keys: Collection<String>) {
@@ -515,7 +527,8 @@ class JobsStore(
                 downloadsDir = File(System.getProperty("user.home"), "Downloads"),
                 actions = actions,
                 jobsFolder = jobsFolder,
-            )
+                scanNow = false,
+            ).apply { scanInBackground() }
         }
     }
 }

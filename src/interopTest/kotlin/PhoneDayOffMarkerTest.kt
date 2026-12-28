@@ -20,11 +20,11 @@ import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.example.a2.ui.calendar.CountdownGreen
-import com.example.a2.ui.calendar.DayOffChip
+import com.example.a2.ui.calendar.DayOffCountdownButton
 import com.example.a2.ui.calendar.DayOffFlight
 import com.example.a2.ui.calendar.DayOffFlightState
 import com.example.a2.ui.calendar.DayOffMarker
+import com.example.a2.ui.calendar.DayOffPurple
 import com.example.a2.ui.calendar.LocalDayOffFlight
 import com.example.a2.ui.calendar.dayOffGlow
 import java.io.File
@@ -38,11 +38,12 @@ import kotlin.test.assertTrue
 import org.jetbrains.skia.Bitmap
 
 /**
- * The phone's 👾 pieces (2026-11-29), drawn here with the phone's own code (the files are copied into this build): the chip on the Habits section (the emoji and the time left in small type, lit while the
- * section is down), the 👾 that flies to the day the countdown goes to and pops into its cell, and the green neon ring round that day's cell. The flight itself is one file carried by both apps (checked below).
+ * The phone's 👾 pieces (2026-11-29), drawn here with the phone's own code (the files are copied into this build): the 👾 beside the phone in the top row (the only button since the chip on the Habits section was taken away on
+ * 2026-12-07; lit while the countdown is showing), the 👾 that flies from it to the day the countdown goes to — glowing purple on its way — and pops into its cell, glowing purple there too, and the faint purple ring round
+ * that day's cell (2026-12-13: "a very faint purple glow around the box"). The flight itself is one file carried by both apps (checked below).
  */
 @OptIn(ExperimentalComposeUiApi::class)
-class PhoneDayOffChipTest {
+class PhoneDayOffMarkerTest {
     private val background = Color(0xFF101418)
     private var flightBefore: String? = null
 
@@ -86,6 +87,11 @@ class PhoneDayOffChipTest {
         return n
     }
 
+    /** Whether this pixel is purple, as the glow of the flying 👾 is (red and blue well above green). */
+    private fun Bitmap.purplish(x: Int, y: Int) = red(x, y) - green(x, y) > 25 && blue(x, y) - green(x, y) > 40
+
+    private fun Bitmap.total(x: Int, y: Int) = red(x, y) + green(x, y) + blue(x, y)
+
     private fun Bitmap.inkIn(left: Int, top: Int, right: Int, bottom: Int): Int {
         var n = 0
         for (y in top until bottom) for (x in left until right) {
@@ -94,64 +100,36 @@ class PhoneDayOffChipTest {
         return n
     }
 
-    // ---- the chip ----
+    // ---- the 👾 beside the phone ----
 
-    @Test fun theChipHasAPurpleGlowBehindTheAlienWhileTheSectionIsDownAndNoGreenBoxOrOutline() {
-        fun chip(open: Boolean): Bitmap {
-            val s = scene { DayOffChip(text = "17h 05m", open = open, onClick = {}, modifier = Modifier.align(Alignment.Center)) }
+    @Test fun theButtonHasAPurpleGlowBehindTheAlienWhileTheCountdownIsShowingAndNoBox() {
+        fun button(open: Boolean): Bitmap {
+            val s = scene { DayOffCountdownButton(onClick = {}, modifier = Modifier.align(Alignment.Center), open = open) }
             try {
                 return s.frames(0, 6)
             } finally {
                 s.close()
             }
         }
-        val closed = chip(open = false)
-        val open = chip(open = true)
-        assertTrue(closed.greenish() in 20..1_100, "the closed chip is just the emoji and the green time: ${closed.greenish()} greenish pixels")
-        assertTrue(open.greenish() <= closed.greenish() * 1.2, "open it has no green box or outline any more (2026-12-01): ${open.greenish()} greenish pixels against ${closed.greenish()}")
-        assertTrue(open.purplish() > closed.purplish() + 150, "but a purple glow comes up behind the 👾: ${open.purplish()} purple pixels against ${closed.purplish()}")
+        val closed = button(open = false)
+        val open = button(open = true)
+        assertTrue(open.greenish() <= closed.greenish() * 1.2 + 5, "open it has no green box or outline: ${open.greenish()} greenish pixels against ${closed.greenish()}")
+        assertTrue(open.purplish() > closed.purplish() + 80, "but a purple glow comes up behind the 👾: ${open.purplish()} purple pixels against ${closed.purplish()}")
     }
 
-    @Test fun theChipSaysTheTimeLeft() {
-        fun chip(text: String): Bitmap {
-            val s = scene { DayOffChip(text = text, open = false, onClick = {}, modifier = Modifier.align(Alignment.Center)) }
-            try {
-                return s.frames(0, 6)
-            } finally {
-                s.close()
-            }
-        }
-        val a = chip("17h 05m")
-        val b = chip("17h 04m")
-        var differs = false
-        for (y in 0 until a.height) for (x in 0 until a.width) if (a.getColor(x, y) != b.getColor(x, y)) differs = true
-        assertTrue(differs, "a minute less is drawn")
+    @Test fun theDesktopGlowsInTheSamePurpleAtTheSameStrength() {
+        assertEquals(com.example.a2.ui.calendar.DayOffPurple, com.example.a2desktop.ui.DayOffPurple, "the same purple on both apps")
+        assertEquals(com.example.a2.ui.calendar.DAY_OFF_RING_ALPHA, com.example.a2desktop.ui.DAY_OFF_RING_ALPHA, "the ring round the day is as strong on both")
+        assertEquals(com.example.a2.ui.calendar.DAY_OFF_HALO_ALPHA, com.example.a2desktop.ui.DAY_OFF_HALO_ALPHA, "and so is the light by it")
     }
 
-    @Test fun pressingTheChipPressesIt() {
-        var pressed = 0
-        val s = scene { DayOffChip(text = "17h 05m", open = false, onClick = { pressed++ }, modifier = Modifier.align(Alignment.Center)) }
-        try {
-            s.frames(0, 4)
-            val at = Offset(150f, 100f)
-            s.sendPointerEvent(PointerEventType.Move, at)
-            s.sendPointerEvent(PointerEventType.Press, at, buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
-            s.render(300_000_000L).close()
-            s.sendPointerEvent(PointerEventType.Release, at, button = PointerButton.Primary)
-            s.render(320_000_000L).close()
-            assertEquals(1, pressed, "one press, one tap")
-        } finally {
-            s.close()
-        }
-    }
-
-    @Test fun theChipTellsThePageWhereItIs() {
+    @Test fun theButtonTellsThePageWhereItIs() {
         val state = DayOffFlightState()
-        val s = scene { CompositionLocalProvider(LocalDayOffFlight provides state) { DayOffChip(text = "17h 05m", open = false, onClick = {}, modifier = Modifier.align(Alignment.Center)) } }
+        val s = scene { CompositionLocalProvider(LocalDayOffFlight provides state) { DayOffCountdownButton(onClick = {}, modifier = Modifier.align(Alignment.Center)) } }
         try {
             s.frames(0, 4)
-            val chip = assertNotNull(state.chip, "the flight starts from the chip, so the chip says where it is")
-            assertTrue(chip.center.x in 100f..200f && chip.center.y in 70f..130f, "in the middle of the picture, where it was put: $chip")
+            val home = assertNotNull(state.home, "the flight starts from the button, so the button says where it is")
+            assertTrue(home.center.x in 100f..200f && home.center.y in 70f..130f, "in the middle of the picture, where it was put: $home")
         } finally {
             s.close()
         }
@@ -169,12 +147,24 @@ class PhoneDayOffChipTest {
         try {
             // The cell is 100 x 100 at (100, 50): its bottom-right corner is the 40 x 40 square at (160, 110).
             state.flying = true
-            val hidden = s.frames(0, 40).inkIn(160, 110, 200, 150)
-            assertEquals(0, hidden, "a flight is on its way: the day's own 👾 waits")
+            val waiting = s.frames(0, 40)
+            assertEquals(0, waiting.inkIn(160, 110, 200, 150), "a flight is on its way: the day's own 👾 waits")
+            assertEquals(0, (0 until 300).sumOf { x -> (0 until 200).count { y -> waiting.purplish(x, y) } }, "and so does its glow")
             assertNotNull(state.marker, "but it has told the flight where it is")
             state.flying = false
             val landed = s.frames(2_000_000_000L, 70).inkIn(160, 110, 200, 150)
             assertTrue(landed > 30, "the flight has landed: the 👾 sits in the corner: $landed pixels")
+        } finally {
+            s.close()
+        }
+    }
+
+    @Test fun theMarkerGlowsPurpleBehindItsAlienOnceItHasLanded() {
+        val s = scene { Box(Modifier.size(100.dp).align(Alignment.Center)) { DayOffMarker(Modifier.align(Alignment.BottomEnd)) } }
+        try {
+            val settled = s.frames(0, 70)
+            val purple = (150 until 250).sumOf { x -> (100 until 200).count { y -> settled.purplish(x, y) } }
+            assertTrue(purple > 60, "a purple glow round the 👾 (2026-12-09): $purple purple pixels")
         } finally {
             s.close()
         }
@@ -192,26 +182,26 @@ class PhoneDayOffChipTest {
 
     // ---- the flight ----
 
-    @Test fun theFlyingAlienGoesFromTheChipToTheCellAndThenStopsAndTheMarkerComesUp() {
+    @Test fun theFlyingAlienGoesFromTheButtonToTheCellAndThenStopsAndTheMarkerComesUp() {
         val state = DayOffFlightState()
-        state.chip = Rect(10f, 150f, 50f, 180f) // bottom-left of the picture
+        state.home = Rect(10f, 150f, 50f, 180f) // bottom-left of the picture
         state.marker = Rect(240f, 20f, 270f, 50f) // top-right
-        val s = scene { CompositionLocalProvider(LocalDayOffFlight provides state) { DayOffFlight(state, glow = CountdownGreen) } }
+        val s = scene { CompositionLocalProvider(LocalDayOffFlight provides state) { DayOffFlight(state, glow = DayOffPurple) } }
         try {
             s.frames(0, 2)
             state.launch()
             assertTrue(state.flying)
-            val start = s.frames(100_000_000L, 4) // a fifth of a second in: only just off the chip
+            val start = s.frames(100_000_000L, 4) // a fifth of a second in: only just off the button
             val middle = s.frames(500_000_000L, 4) // about half way
             val near = (0 until 300).flatMap { x -> (0 until 200).map { y -> x to y } }
             fun centreOfInk(b: Bitmap): Pair<Float, Float>? {
                 var sx = 0L; var sy = 0L; var n = 0
-                for ((x, y) in near) if (b.greenish(x, y)) { sx += x; sy += y; n++ }
+                for ((x, y) in near) if (b.purplish(x, y)) { sx += x; sy += y; n++ }
                 return if (n > 40) (sx / n.toFloat()) to (sy / n.toFloat()) else null
             }
-            val a = assertNotNull(centreOfInk(start), "the 👾 is in the air near the chip")
+            val a = assertNotNull(centreOfInk(start), "the 👾 is in the air near the button")
             val m = assertNotNull(centreOfInk(middle), "and half way across")
-            assertTrue(a.first < 120f && a.second > 100f, "just off the chip at the bottom left: $a")
+            assertTrue(a.first < 120f && a.second > 100f, "just off the button at the bottom left: $a")
             assertTrue(m.first > a.first + 30f && m.second < a.second - 20f, "half way it has gone up and to the right: $m after $a")
             val after = s.frames(2_000_000_000L, 40) // well past the 850 ms flight
             assertNull(centreOfInk(after), "it has landed: the overlay is empty")
@@ -221,29 +211,27 @@ class PhoneDayOffChipTest {
         }
     }
 
-    private fun Bitmap.greenish(x: Int, y: Int) = green(x, y) - red(x, y) > 14 && green(x, y) > 50
-
     @Test fun calledBackTheFlightStopsAtOnce() {
         val state = DayOffFlightState()
-        state.chip = Rect(10f, 150f, 50f, 180f)
+        state.home = Rect(10f, 150f, 50f, 180f)
         state.marker = Rect(240f, 20f, 270f, 50f)
-        val s = scene { CompositionLocalProvider(LocalDayOffFlight provides state) { DayOffFlight(state, glow = CountdownGreen) } }
+        val s = scene { CompositionLocalProvider(LocalDayOffFlight provides state) { DayOffFlight(state, glow = DayOffPurple) } }
         try {
             s.frames(0, 2)
             state.launch()
             s.frames(100_000_000L, 6)
             state.stop()
             val after = s.frames(500_000_000L, 4)
-            assertEquals(0, after.greenish(), "nothing is left in the air")
+            assertEquals(0, (0 until 300).sumOf { x -> (0 until 200).count { y -> after.purplish(x, y) } }, "nothing is left in the air")
             assertTrue(!state.flying)
         } finally {
             s.close()
         }
     }
 
-    // ---- the ring ----
+    // ---- the ring round the day's box ----
 
-    @Test fun theRingIsGreenOnTheEdgeOfTheCellAndLeavesTheMiddleAlone() {
+    @Test fun theDaysBoxHasAFaintPurpleRingItsMiddleLeftAloneAndNothingOutsideIt() {
         fun cell(on: Boolean): Bitmap {
             val s = scene { Box(Modifier.size(80.dp).align(Alignment.Center).dayOffGlow(8.dp, enabled = on)) }
             try {
@@ -252,20 +240,26 @@ class PhoneDayOffChipTest {
                 s.close()
             }
         }
-        val ring = cell(on = true)
+        val lit = cell(on = true)
         val plain = cell(on = false)
-        assertEquals(0, plain.greenish(), "no ring: nothing green")
-        // The cell is 80 x 80 at (110, 60): look along its left edge, halfway up.
-        val edge = (110..112).maxOf { ring.green(it, 100) - ring.red(it, 100) }
-        assertTrue(edge > 40, "a bright green line on the edge: $edge")
-        assertEquals(plain.getColor(150, 100), ring.getColor(150, 100), "the middle of the cell is untouched")
-        assertTrue(ring.greenish() > 300, "and there is a glow round it: ${ring.greenish()} greenish pixels")
+        assertEquals(0, lit.greenish(), "nothing green")
+        // The cell is 80 x 80 at (110, 60): its edge is purple, but not as strong as the colour itself (527 for red + green + blue)...
+        assertTrue(lit.purplish(110, 100) && lit.purplish(150, 60), "a purple ring round it: ${lit.total(110, 100)}")
+        assertTrue(lit.total(110, 100) < 420, "and a faint one: ${lit.total(110, 100)}")
+        // ...and inside it is as it was: the box itself is not lit any more.
+        assertEquals(plain.getColor(150, 100), lit.getColor(150, 100), "the middle")
+        assertEquals(plain.getColor(120, 100), lit.getColor(120, 100), "and a few pixels in from the edge")
+        // Nothing outside the box.
+        assertEquals(plain.getColor(106, 100), lit.getColor(106, 100), "nothing beside it")
+        assertEquals(plain.getColor(150, 56), lit.getColor(150, 56), "nor above it")
     }
 
-    @Test fun noRingWhenItIsNotThatDay() {
+    @Test fun noLightWhenItIsNotThatDay() {
         val s = scene { Box(Modifier.size(80.dp).align(Alignment.Center).dayOffGlow(8.dp, enabled = false)) }
         try {
-            assertEquals(0, s.frames(0, 4).greenish())
+            val picture = s.frames(0, 4)
+            assertEquals(0, picture.greenish())
+            assertEquals(0, (0 until 300).sumOf { x -> (0 until 200).count { y -> picture.purplish(x, y) } })
         } finally {
             s.close()
         }

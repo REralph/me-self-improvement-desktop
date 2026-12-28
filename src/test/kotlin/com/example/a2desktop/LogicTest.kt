@@ -19,10 +19,10 @@ import kotlin.test.assertTrue
 
 class LogicTest {
     private val streak = Habit(1, "🔥", "Daily streak", 0, isStreak = true)
-    private val reading = Habit(2, "📖", "Reading", 0)
+    private val takeaway = Habit(2, "🍕", "Takeaway", 0)
     private val running = Habit(3, "🏃", "Running", 0, linkedToCalendar = false)
     private val linkedButHidden = Habit(4, "🌙", "Late night", 0, linkedToCalendar = false, breaksStreakOfHabitId = 1)
-    private val habits = listOf(streak, reading, running, linkedButHidden)
+    private val habits = listOf(streak, takeaway, running, linkedButHidden)
     private val today = LocalDate.of(2026, 10, 5)
     private val start = LocalDate.of(2026, 9, 1)
 

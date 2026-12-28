@@ -1,9 +1,6 @@
 package com.example.a2desktop
 
-import com.example.a2desktop.logic.KEYPAD_DIGIT_ROWS
 import com.example.a2desktop.logic.isWholeClock
-import com.example.a2desktop.logic.keypadBack
-import com.example.a2desktop.logic.keypadDigit
 import com.example.a2desktop.logic.parseClock
 import com.example.a2desktop.logic.typedClock
 import java.time.LocalTime
@@ -66,36 +63,5 @@ class ClockEntryTest {
         assertNull(parseClock("25:99"))
         assertNull(parseClock("12345"))
         assertNull(parseClock("1:2:3"))
-    }
-
-    @Test fun theKeypadHasSevenEightNineOnTopLikeACalculatorAndEveryDigitButZeroOnce() {
-        assertEquals(listOf("789", "456", "123"), KEYPAD_DIGIT_ROWS)
-        assertEquals("123456789".toSet(), KEYPAD_DIGIT_ROWS.joinToString("").toSet())
-        assertEquals(9, KEYPAD_DIGIT_ROWS.sumOf { it.length }, "0 sits in the bottom row, drawn by the pad itself")
-    }
-
-    @Test fun digitsPressedOnTheKeypadBuildATimeOneAtATime() {
-        var shown = ""
-        val steps = listOf('1' to "1", '7' to "17", '3' to "17:3", '0' to "17:30")
-        steps.forEach { (digit, expected) ->
-            shown = keypadDigit(shown, digit)
-            assertEquals(expected, shown)
-        }
-    }
-
-    @Test fun aDigitPressedOnAWholeTimeStartsANewOneInsteadOfBeingLostOffTheEnd() {
-        assertEquals("2", keypadDigit("17:30", '2'))
-        assertEquals("9", keypadDigit("08:30", '9'))
-        assertEquals("1", keypadDigit("8:30", '1'), "the short way of writing a whole time too")
-        assertEquals("1", keypadDigit("25:99", '1'), "and a whole one that is no time of day: start again")
-        assertEquals("08:3", keypadDigit("08", '3'), "but a part-typed time goes on")
-    }
-
-    @Test fun backTakesTheLastDigitOffAndEndsEmpty() {
-        assertEquals("17:3", keypadBack("17:30"))
-        assertEquals("17", keypadBack("17:3"))
-        assertEquals("1", keypadBack("17"))
-        assertEquals("", keypadBack("1"))
-        assertEquals("", keypadBack(""), "nothing left to take off")
     }
 }

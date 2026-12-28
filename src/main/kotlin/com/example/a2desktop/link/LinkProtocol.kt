@@ -41,6 +41,20 @@ const val LINK_FEATURE_BEGUN_SUPPLEMENTS = "supplements.begun"
  */
 const val LINK_FEATURE_ADDED_SUPPLEMENTS = "supplements.added"
 
+/**
+ * A feature a phone app announces in [LinkSnapshot.features] (2026-12-16): it keeps the skin products taken off the list and the town for the UV forecast in the care record, so the phone plans the evenings
+ * the way the desktop does ("skin.setRemoved", "skin.setTown"; see [LinkSkinCare.removedProducts] and [LinkSkinCare.town]).
+ */
+const val LINK_FEATURE_SKIN_SHARED = "skin.shared"
+
+/**
+ * A feature a phone app announces in [LinkSnapshot.features] (2026-12-25): it keeps the breaks set for habits (see [LinkSnapshot.habitBreaks]) and takes a new one with the care command [LINK_OP_HABIT_BREAK].
+ */
+const val LINK_FEATURE_HABIT_BREAKS = "habit.breaks"
+
+/** The care command that gives a habit a break: [LinkCareCommand.name] is the habit's id, [LinkCareCommand.count] the days (0: none). */
+const val LINK_OP_HABIT_BREAK = "habit.break"
+
 @Serializable
 data class LinkSnapshot(
     val protocol: Int = LINK_PROTOCOL_VERSION,
@@ -67,6 +81,8 @@ data class LinkSnapshot(
     val care: LinkCare? = null,
     /** What this phone app can do beyond the basics, by name (see [LINK_FEATURE_CARE_STAMPS]); empty from an older app. */
     val features: List<String> = emptyList(),
+    /** The breaks set for habits, by habit id, in days (0: none); a habit that isn't here has its usual one. */
+    val habitBreaks: Map<Long, Int> = emptyMap(),
 )
 
 /** One working shift: the day it starts on and the wall-clock start/end (minutes after midnight).
@@ -299,6 +315,10 @@ data class LinkSkinCare(
     val startedOn: Long? = null,
     val confirmFrom: Long? = null,
     val customProducts: List<LinkCustomProduct> = emptyList(),
+    /** The built-in products taken off the list, by name (see [LINK_FEATURE_SKIN_SHARED]). */
+    val removedProducts: List<String> = emptyList(),
+    /** The town the UV forecast is for, "latitude,longitude,name"; "" = none. */
+    val town: String = "",
 )
 
 /** One thing inside a supplement the user added: the ingredient the desktop knows it as (by name, null for something it has no limit for), what it is called, how much of it is taken a DAY in the ingredient's own unit, and the user's own words for an amount that isn't counted. */
@@ -348,7 +368,7 @@ data class LinkCare(
 
 /**
  * One change to the record: [op] says which ("skin.setEvening", "skin.setMorning", "skin.setSkipped", "skin.start", "skin.setUsed",
- * "skin.setExfoliation", "skin.setChosen", "skin.addProduct", "skin.removeProduct", "vit.setMark", "vit.resetDay", "vit.zincEveryDay", "vit.magnesium",
+ * "skin.setExfoliation", "skin.setChosen", "skin.addProduct", "skin.removeProduct", "skin.setRemoved", "skin.setTown", "vit.setMark", "vit.resetDay", "vit.zincEveryDay", "vit.magnesium",
  * "vit.softgelDays", "vit.organs", "vit.start", "vit.begin", "vit.addedSet", "vit.addedRemove", "vit.addedTake"); the rest are its arguments. Every change SETS a state rather than flipping one, so a
  * request that arrives twice does no harm.
  */
@@ -380,4 +400,47 @@ data class LinkCareRequest(
      * the later change wins.
      */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val madeAtMillis: Long = 0,
+)
+
+// ---- The phone's push (2026-12-07): the phone connects to the PC, for when the PC cannot connect to the phone ----
+
+/**
+ * The TCP port the PC listens on for the phone's push (just above the nine the phone's own link server may use after [LINK_DEFAULT_PORT]). A PC that cannot open a connection to the phone — a VPN
+ * running on it blocks its connections to the home network, although it still lets the phone's in — is not left out: the phone connects to the PC instead, hands over its data and takes the changes
+ * made on the PC that are waiting for it.
+ */
+const val LINK_PUSH_PORT = 47331
+
+/** Where on the PC the phone's push goes: a POST, signed and encrypted like every other request (see LinkCrypto) and answered with an encrypted [LinkPushReply]. */
+const val LINK_PUSH_PATH = "/v1/push"
+
+/**
+ * What the phone sends the PC when it pushes: its data as it is now ([snapshot], exactly what the PC would have asked for) and what became of the changes the PC gave it in the push before ([results]).
+ */
+@Serializable
+data class LinkPush(
+    val snapshot: LinkSnapshot,
+    val results: List<LinkPushResult> = emptyList(),
+)
+
+/** What the phone did with one change the PC gave it ([LinkPushedChange.id]): [ok] when the change was made (or had been already); otherwise [message] says why not — the phone said no, as it would to the same request sent to it directly. */
+@Serializable
+data class LinkPushResult(
+    val id: String,
+    val ok: Boolean,
+    val message: String? = null,
+)
+
+/** One change made on the PC that the phone has not been given yet: [path] and [body] are exactly what the PC would have sent to the phone's own link server ("/v1/event" and the JSON of a LinkEventCreate, for one), and [id] is how the PC knows it. */
+@Serializable
+data class LinkPushedChange(
+    val id: String,
+    val path: String,
+    val body: String,
+)
+
+/** The PC's answer to a push: the [changes] waiting for the phone, oldest first. The phone makes them with the same code that answers the PC's own requests and then pushes again, so the PC hears what became of them and sees the phone's data after them. */
+@Serializable
+data class LinkPushReply(
+    val changes: List<LinkPushedChange> = emptyList(),
 )

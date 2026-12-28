@@ -1,0 +1,75 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, update]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Tests ${{ matrix.letters }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        letters: ["C", "S", "D", "V N T", "J P L M", "A B E F G H I K O Q R U W X Y Z"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Run this share of the tests
+        shell: bash
+        run: |
+          args=(); for l in ${{ matrix.letters }}; do args+=(--tests "com.example.a2desktop.$l*"); done
+          ./gradlew test --console=plain --continue "${args[@]}"
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: results-${{ strategy.job-index }}
+          path: build/test-results/test/*.xml
+
+  pictures:
+    name: Draw every page from sample data
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: The pages as they open, then with every card unfolded
+        shell: bash
+        run: |
+          ./gradlew renderPreviews --console=plain
+          mkdir -p pictures && mv build/previews pictures/folded
+          JAVA_TOOL_OPTIONS=-Da2desktop.cards=expanded ./gradlew renderPreviews --console=plain
+          mv build/previews pictures/unfolded
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pictures
+          path: pictures
+
+  download:
+    name: Build the Windows app
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+      - shell: bash
+        run: ./gradlew createDistributable --console=plain
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ME-windows
+          path: build/compose/binaries/main/app

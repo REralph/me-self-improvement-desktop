@@ -112,7 +112,7 @@ class CustomSupplementStoreTest {
     @Test fun theGarlicIsASupplementOfItsOwnInTheEveningAndTheCayenneHasNoRowBecauseItIsInTheMorningShot() {
         val store = CustomSupplementStore(file()).also { it.seedOnce(today) }
         assertEquals(Slot.EVENING, Supplement.GARLIC.slot, "garlic goes in the evening")
-        assertEquals("Garlic", Supplement.GARLIC.short, "just garlic (2026-11-29)")
+        assertEquals("Chopped garlic and honey", Supplement.GARLIC.short, "with honey now (2026-12-14)")
         assertTrue(store.items.none { it.product == "CHOPPED_GARLIC" || it.product == "CLOVE_CHEWED" }, "and it is no longer a hand-added entry: the phone keeps it too")
         assertTrue(store.items.none { it.product == "CAYENNE_POWDER" }, "the cayenne is mixed into the morning shot (2026-11-29), not a row of its own")
         assertFalse(SupplementProduct.CAYENNE_POWDER in CustomSupplementStore.STARTERS)

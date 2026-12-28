@@ -27,7 +27,7 @@ import org.junit.Assume.assumeTrue
 /** "Start with Windows": the choice, what it puts in Windows' start list, the real registry through reg.exe, and the switch in the top bar. */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 class StartupLaunchTest {
-    private val exe = """C:\Users\Someone\AppData\Local\Programs\Mimi\Mimi.exe"""
+    private val exe = """C:\Users\Someone\AppData\Local\Programs\ME\ME.exe"""
 
     private fun launch(list: InMemoryRunAtSignIn = InMemoryRunAtSignIn(), path: String? = exe, file: java.io.File? = null) = StartupLaunch(file, list, { path })
 
@@ -35,9 +35,9 @@ class StartupLaunchTest {
         val list = InMemoryRunAtSignIn()
         val startup = launch(list)
         assertTrue(startup.enabled, "on by default")
-        assertNull(list.get("Mimi"), "nothing is changed until the app applies it")
+        assertNull(list.get("ME"), "nothing is changed until the app applies it")
         startup.apply()
-        assertEquals("\"$exe\"", list.get("Mimi"), "the path of Mimi.exe, in quotes, under the name Mimi")
+        assertEquals("\"$exe\"", list.get("ME"), "the path of ME.exe, in quotes, under the name ME")
         assertTrue(startup.isRegistered())
     }
 
@@ -46,31 +46,31 @@ class StartupLaunchTest {
         val startup = launch(list).also { it.apply() }
         startup.turn(false)
         assertFalse(startup.enabled)
-        assertNull(list.get("Mimi"), "gone from Windows' list")
+        assertNull(list.get("ME"), "gone from Windows' list")
         assertFalse(startup.isRegistered())
         startup.turn(true)
         assertTrue(startup.enabled)
-        assertEquals("\"$exe\"", list.get("Mimi"))
+        assertEquals("\"$exe\"", list.get("ME"))
     }
 
     @Test fun anEntryThatWentMissingOrPointsAtAnOldPlaceIsMadeRightAtEveryStart() {
         val list = InMemoryRunAtSignIn()
         val startup = launch(list)
-        list.entries["Mimi"] = "\"D:\\old place\\Mimi.exe\""
+        list.entries["ME"] = "\"D:\\old place\\ME.exe\""
         startup.apply()
-        assertEquals("\"$exe\"", list.get("Mimi"), "it follows the program to where it is now")
+        assertEquals("\"$exe\"", list.get("ME"), "it follows the program to where it is now")
         list.entries.clear()
         startup.apply()
-        assertEquals("\"$exe\"", list.get("Mimi"), "and comes back if something took it out")
+        assertEquals("\"$exe\"", list.get("ME"), "and comes back if something took it out")
     }
 
     @Test fun withTheSwitchOffAnEntryLeftBehindIsRemovedAtStart() {
         val list = InMemoryRunAtSignIn()
         val startup = launch(list)
         startup.choose(false)
-        list.entries["Mimi"] = "\"$exe\""
+        list.entries["ME"] = "\"$exe\""
         startup.apply()
-        assertNull(list.get("Mimi"))
+        assertNull(list.get("ME"))
     }
 
     @Test fun aCopyThatIsNotTheInstalledProgramNeverRegistersItself() {
@@ -110,7 +110,7 @@ class StartupLaunchTest {
         startup.apply()
         startup.turn(false)
         assertTrue(RegistryRunAtSignIn().get("MimiNeverRegisteredByTests") == null)
-        assertNull(StartupLaunch.runningExe(), "a test run isn't the installed Mimi.exe")
+        assertNull(StartupLaunch.runningExe(), "a test run isn't the installed ME.exe")
     }
 
     // ---- the real registry, through reg.exe, in a throwaway key ----
@@ -120,18 +120,18 @@ class StartupLaunchTest {
         val key = "HKCU\\Software\\MimiTests\\Run-${UUID.randomUUID()}"
         val list = RegistryRunAtSignIn(key)
         try {
-            assertNull(list.get("Mimi"), "nothing there yet")
-            val spaced = "\"C:\\Program Files\\My Apps\\Mimi.exe\""
-            assertTrue(list.set("Mimi", spaced))
-            assertEquals(spaced, list.get("Mimi"), "the quotes (a path with a space needs them) come back exactly")
+            assertNull(list.get("ME"), "nothing there yet")
+            val spaced = "\"C:\\Program Files\\My Apps\\ME.exe\""
+            assertTrue(list.set("ME", spaced))
+            assertEquals(spaced, list.get("ME"), "the quotes (a path with a space needs them) come back exactly")
             val plain = "\"$exe\""
-            assertTrue(list.set("Mimi", plain), "setting again replaces it")
-            assertEquals(plain, list.get("Mimi"))
+            assertTrue(list.set("ME", plain), "setting again replaces it")
+            assertEquals(plain, list.get("ME"))
             assertTrue(list.set("Other", "\"C:\\x\\Other.exe\""))
-            assertTrue(list.remove("Mimi"))
-            assertNull(list.get("Mimi"))
-            assertNotNull(list.get("Other"), "only Mimi's own entry was removed")
-            assertTrue(list.remove("Mimi"), "taking out what isn't there is fine")
+            assertTrue(list.remove("ME"))
+            assertNull(list.get("ME"))
+            assertNotNull(list.get("Other"), "only ME's own entry was removed")
+            assertTrue(list.remove("ME"), "taking out what isn't there is fine")
         } finally {
             ProcessBuilder("reg", "delete", key, "/f").redirectErrorStream(true).start().also { it.inputStream.readBytes(); it.waitFor() }
         }
@@ -144,9 +144,9 @@ class StartupLaunchTest {
         try {
             val startup = StartupLaunch(null, real, { exe })
             startup.apply()
-            assertEquals("\"$exe\"", real.get("Mimi"))
+            assertEquals("\"$exe\"", real.get("ME"))
             startup.turn(false)
-            assertNull(real.get("Mimi"))
+            assertNull(real.get("ME"))
         } finally {
             ProcessBuilder("reg", "delete", key, "/f").redirectErrorStream(true).start().also { it.inputStream.readBytes(); it.waitFor() }
         }
@@ -185,12 +185,12 @@ class StartupLaunchTest {
         try {
             r.click(r.group("0.7.1").center)
             assertFalse(startup.enabled, "one press: off")
-            waitFor { list.get("Mimi") == null }
-            assertNull(list.get("Mimi"), "and Windows' list loses it")
+            waitFor { list.get("ME") == null }
+            assertNull(list.get("ME"), "and Windows' list loses it")
             r.click(r.group("0.7.1").center)
             assertTrue(startup.enabled, "pressed again: on")
-            waitFor { list.get("Mimi") != null }
-            assertEquals("\"$exe\"", list.get("Mimi"))
+            waitFor { list.get("ME") != null }
+            assertEquals("\"$exe\"", list.get("ME"))
         } finally {
             r.scene.close()
         }

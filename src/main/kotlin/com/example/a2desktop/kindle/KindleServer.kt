@@ -32,12 +32,12 @@ import java.util.concurrent.Executors
 import javax.swing.SwingUtilities
 
 /**
- * A small web page for a Kindle (or any browser on the same Wi-Fi), served by Mimi on this PC: today's habits, tonight's
+ * A small web page for a Kindle (or any browser on the same Wi-Fi), served by ME on this PC: today's habits, tonight's
  * skin care and today's vitamins to tick, live bus times (TfL) for the stops in kindle.json, the shift calendar, and a
  * morning/evening weather table.
  *
- * Every tick does exactly what the same tick in the Mimi window does (the same store and link calls), so it reaches the
- * phone the same way — straight away, or kept and sent later when the phone is out of reach. Reading and changing Mimi's
+ * Every tick does exactly what the same tick in the ME window does (the same store and link calls), so it reaches the
+ * phone the same way — straight away, or kept and sent later when the phone is out of reach. Reading and changing ME's
  * data happens on the window's own thread, like a click would. The page lives at `/k/<key>`; any other address gets
  * nothing, so only someone who has the address can use it.
  */
@@ -87,10 +87,10 @@ class KindleServer(
         val path = ex.requestURI.path
         val base = "/k/${settings.key}"
         when {
-            path == "/" || path == "/favicon.ico" -> send(ex, 404, "text/plain", "Mimi Kindle page: open the full address shown in Mimi's kindle-address.txt.")
+            path == "/" || path == "/favicon.ico" -> send(ex, 404, "text/plain", "ME Kindle page: open the full address shown in kindle-address.txt.")
             path == base && ex.requestMethod == "GET" -> {
                 val month = query(ex.requestURI.rawQuery)["m"]?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
-                // Bus times are fetched here, off the window's thread (a slow TfL must never freeze Mimi), then the page is made.
+                // Bus times are fetched here, off the window's thread (a slow TfL must never freeze ME), then the page is made.
                 val buses = if (settings.buses.isEmpty()) emptyList() else busTimes.rows()
                 val html = onUi { kindlePageHtml(buildView(month, buses)) }
                 ex.responseHeaders.add("Cache-Control", "no-store")
@@ -115,7 +115,7 @@ class KindleServer(
 
     internal fun buildView(month: YearMonth?, buses: List<BusRow> = emptyList()): KindleView {
         val (today, now) = clock()
-        // The skin care and the supplements go by the care day (it begins at 03:00): opened at 00:30 the page is still on the evening before.
+        // The skin care and the supplements go by the care day (it begins at midnight since 2026-12-21, the hour is in CareDay.kt).
         val care = careDayOf(LocalDateTime.of(today, now))
         val work = store.workSchedule
         val shift = work.shiftOn(today)
@@ -127,14 +127,14 @@ class KindleServer(
         }
 
         val recorded = store.logs[today].orEmpty()
-        val habits = store.habits.filter { !it.isStreak }.map { HabitButton(it.id, it.name, it.id in recorded) }
+        val habits = store.habits.filter { !it.isStreak }.map { HabitButton(it.id, it.emoji, it.id in recorded) }
 
         val shownMonth = month ?: YearMonth.from(today)
         val cells = monthCells(shownMonth, { d -> work.shiftOn(d)?.let { it.start to it.end } }, { d -> work.isOff(d) })
 
         val place = settings.place ?: weather.place
         val phoneNote = when {
-            link?.pairing == null -> "No phone paired with Mimi: ticks stay on this PC."
+            link?.pairing == null -> "No phone paired: ticks stay on this PC."
             link.reachable -> null
             else -> "Phone not reachable right now: ticks are kept and sent when it's back."
         }
@@ -183,7 +183,7 @@ class KindleServer(
 
     internal fun act(action: String, id: String) {
         val (today, time) = clock()
-        // What is ticked for the skin care and the supplements lands on the care day (03:00 to 03:00), not on the calendar day.
+        // What is ticked for the skin care and the supplements lands on the care day (midnight to midnight since 2026-12-21, 03:00 to 03:00 before), which is the calendar day unless the hour in CareDay.kt is put back.
         val care = careDayOf(LocalDateTime.of(today, time))
         when (action) {
             "habit" -> {
@@ -197,8 +197,8 @@ class KindleServer(
                     }
                     link.setHabit(today, habit.id, logged = !on) { result ->
                         if (result is EditResult.Failed) {
-                            message = if (result.unreachable) "Phone not reachable: ${habit.name} is kept and will be sent when it's back."
-                            else "The phone didn't take ${habit.name}: ${result.message}"
+                            message = if (result.unreachable) "Phone not reachable: ${habit.emoji} is kept and will be sent when it's back."
+                            else "The phone didn't take ${habit.emoji}: ${result.message}"
                         }
                     }
                 } else {
@@ -278,13 +278,16 @@ class KindleServer(
             if (!settings.enabled) return null
             return try {
                 val server = KindleServer(settings, store, link, skin, vitamins, mine, weather).start()
-                val lines = lanAddresses().map { "http://$it:${server.port}/k/${settings.key}" }
-                runCatching {
-                    File(file.parentFile, "kindle-address.txt").writeText(
-                        "Open this on the Kindle (Experimental browser), on the same Wi-Fi as this PC:\r\n\r\n" +
-                            lines.joinToString("\r\n").ifEmpty { "(no home-network address found)" } + "\r\n",
-                    )
-                }
+                // Finding this PC's addresses walks every network adapter, which takes a moment: done aside, not while the window is being put up.
+                Thread({
+                    val lines = lanAddresses().map { "http://$it:${server.port}/k/${settings.key}" }
+                    runCatching {
+                        File(file.parentFile, "kindle-address.txt").writeText(
+                            "Open this on the Kindle (Experimental browser), on the same Wi-Fi as this PC:\r\n\r\n" +
+                                lines.joinToString("\r\n").ifEmpty { "(no home-network address found)" } + "\r\n",
+                        )
+                    }
+                }, "kindle-address").apply { isDaemon = true }.start()
                 AppLog.info("kindle", "page started", "port" to server.port)
                 server
             } catch (e: Exception) {

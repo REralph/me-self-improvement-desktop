@@ -36,13 +36,13 @@ enum class Unreachable(val note: String, val hint: String) {
     /** Nothing answered at all: the phone is asleep or off this Wi-Fi, or something is dropping the packets. */
     SILENT(
         "timed out",
-        "The phone isn't answering — it is probably asleep or off this Wi-Fi. It tells this PC when it wakes up (and checks in about every 15 minutes), and this PC keeps looking. Opening Mimi on the phone connects it at once.",
+        "The phone isn't answering — it is probably asleep or off this Wi-Fi. It tells this PC when it wakes up (and checks in about every 15 minutes), and this PC keeps looking. Opening ME on the phone connects it at once.",
     ),
 
-    /** The phone's address answered "nothing is listening there": the phone is awake, but Mimi's link on it isn't running. */
+    /** The phone's address answered "nothing is listening there": the phone is awake, but ME's link on it isn't running. */
     REFUSED(
         "refused",
-        "The phone is on the network, but Mimi's link isn't running on it. Open Mimi on the phone — or switch on “Keep it on” on its Desktop link page — and this PC connects by itself.",
+        "The phone is on the network, but ME's link isn't running on it. Open ME on the phone — or switch on “Keep it on” on its Desktop link page — and this PC connects by itself.",
     ),
 
     /** This PC has no way to that address (the wrong network, no cable). */
@@ -128,7 +128,8 @@ fun interface SnapshotSource {
 class LinkClient(private val clock: () -> Long = System::currentTimeMillis) : SnapshotSource, DreamWriter, EditWriter {
     // A phone on the home Wi-Fi accepts a connection within a fraction of a second even when it has to wake its radio first, so two seconds is generous: waiting longer only
     // makes every look at a phone that is away take longer (it used to be four).
-    private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()
+    // Made at the first request (always off the window's thread), not while the window is being put up: setting it up takes a noticeable moment.
+    private val http by lazy { HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build() }
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     /** How a failed POST is worded: what didn't happen, what to do next, and the two special cases. */
@@ -183,14 +184,14 @@ class LinkClient(private val clock: () -> Long = System::currentTimeMillis) : Sn
     private val dreamWording = Wording(
         notDone = "so the dream was not saved",
         retryHint = "Your text is still here — press Save again.",
-        tooOld = "The Mimi app on the phone is too old to receive dreams from the desktop. Install the updated app on the phone, then press Save again — your text is still here.",
+        tooOld = "The ME app on the phone is too old to receive dreams from the desktop. Install the updated app on the phone, then press Save again — your text is still here.",
         notSure = "The phone's reply couldn't be verified, so the dream may not have been saved. Sync, then check it on the phone.",
     )
 
     private val editWording = Wording(
         notDone = "so that change was not made",
         retryHint = "Nothing was changed — try again.",
-        tooOld = "The Mimi app on the phone is too old for that. Install the updated app on the phone, then try again.",
+        tooOld = "The ME app on the phone is too old for that. Install the updated app on the phone, then try again.",
         notSure = "The phone's reply couldn't be verified, so that change may not have been made. Sync, then check the phone.",
     )
 

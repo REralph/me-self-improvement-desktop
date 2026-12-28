@@ -104,6 +104,15 @@ class SkinCareItemsUiTest {
 
     private fun Rig.clickGroup(id: String) = click(assertNotNull(where(id), "group $id").center)
 
+    /** Presses [date]'s cell on the month grid (which rests on the month of [today], six rows 6 px apart). */
+    private fun Rig.clickDay(date: LocalDate) {
+        val grid = assertNotNull(where("1.2.1"), "the month grid")
+        val rowHeight = (grid.height - 5 * 6f) / 6f
+        val cellWidth = (grid.width - 6 * 6f) / 7f
+        val row = java.time.temporal.ChronoUnit.WEEKS.between(com.example.a2desktop.ui.mondayOf(today.withDayOfMonth(1)), com.example.a2desktop.ui.mondayOf(date)).toInt()
+        click(Offset(grid.left + (date.dayOfWeek.value - 1) * (cellWidth + 6f) + cellWidth / 2f, grid.top + row * (rowHeight + 6f) + rowHeight / 2f))
+    }
+
     private fun Rig.pointerAway() {
         scene.sendPointerEvent(PointerEventType.Move, Offset(5f, 1650f))
         settle(2)
@@ -140,7 +149,8 @@ class SkinCareItemsUiTest {
             val red = (c shr 16) and 0xFF
             val green = (c shr 8) and 0xFF
             val blue = c and 0xFF
-            if (kotlin.math.abs(red - 217) < 22 && kotlin.math.abs(green - 131) < 22 && kotlin.math.abs(blue - 153) < 22) found += x to y
+            // The neon letter itself: the pink lightened a touch (2026-12-21; it was a filled square).
+            if (red > 190 && green.toDouble() / red in 0.55..0.72 && blue.toDouble() / red in 0.64..0.84) found += x to y
         }
         return found
     }
@@ -218,8 +228,8 @@ class SkinCareItemsUiTest {
         val r = rig()
         try {
             r.clickGroup("1.5.9")
-            (1..5).forEach { assertNotNull(r.where("1.5.10.$it"), "Remove for product $it (PC1.5.10.$it)") }
-            (11..15).forEach { assertNull(r.where("1.5.10.$it"), "no Put back $it: nothing is taken off yet") }
+            (1..6).forEach { assertNotNull(r.where("1.5.10.$it"), "Remove for product $it (PC1.5.10.$it)") }
+            (11..16).forEach { assertNull(r.where("1.5.10.$it"), "no Put back $it: nothing is taken off yet") }
             listOf("1.5.10.31", "1.5.10.32", "1.5.10.33", "1.17.99").forEach { assertNotNull(r.where(it), it) }
             assertNull(r.where("1.5.10.101"), "nothing added by you yet")
         } finally {
@@ -292,7 +302,7 @@ class SkinCareItemsUiTest {
         val full = rig(skin)
         try {
             full.pointerAway()
-            assertTrue(full.settle().toBitmap().pinkPixels() > 40, "the Findley treatment's pink code is on the Skin care card and on the Calendar's days")
+            assertTrue(full.settle().toBitmap().pinkPixels() > 20, "the Findley treatment's pink code is on the Skin care card and on the Calendar's days")
             // The rows after today's (Mon 16 onwards): today's own cell has a pink-red frame of its own, which is not a marker. Wed 18 and Wed 25 are Findley nights in the plan.
             val grid = assertNotNull(full.where("1.2"), "the month grid (PC1.2)").let { Rect(it.left, it.top + it.height * 0.58f, it.right, it.bottom) }
             assertTrue(full.settle().toBitmap().pinkIn(grid) > 15, "the month grid marks the Findley nights with its pink code (faded, as nights to come are)")
@@ -300,9 +310,12 @@ class SkinCareItemsUiTest {
             full.clickGroup("1.5.10.1")
             full.clickGroup("1.17.99")
             full.pointerAway()
-            // The Vitality card's companion emoji has some pink in it (its own colours, not a skin-care code), so that card is left out of the look.
+            // The Vitality card's companion emoji has some pink in it (its own colours, not a skin-care code), so that card is left out of the look — and so is the pink 🧴 beside the Skin care card's own title.
             val vitality = full.where("1.15")
-            val left = full.settle().toBitmap().pinkAt().filter { (x, y) -> vitality == null || !vitality.contains(androidx.compose.ui.geometry.Offset(x.toFloat(), y.toFloat())) }
+            val bottle = full.where("1.5")!!.let { Rect(it.left, it.top, it.left + 40f, it.top + 40f) }
+            val left = full.settle().toBitmap().pinkAt()
+                .map { (x, y) -> androidx.compose.ui.geometry.Offset(x.toFloat(), y.toFloat()) }
+                .filter { (vitality == null || !vitality.contains(it)) && !bottle.contains(it) }
             assertEquals(0, full.settle().toBitmap().pinkIn(grid), "and the month grid has moved on too: not one faded pink marker is left on any later day: ${full.settle().toBitmap().pinkWhere(grid)}")
             assertEquals(0, left.size, "after taking it off, no pink code is left anywhere: the card and the month grid have both moved on; left at ${left.take(12)}")
             assertTrue(plan(skin).none { it.eveningKind == EveningKind.GLYCOLIC })
@@ -320,10 +333,10 @@ class SkinCareItemsUiTest {
         skin.retire(Product.GLYCOLIC)
         val r = rig(skin)
         try {
-            r.clickGroup("1.5.7.1")
-            // The choices are numbered by the evening's place in the list of all six: 1 = Findley, 2 = toner, 3 = niacinamide, 4 = Vitamin C, 5 = both, 6 = rest.
+            r.clickGroup("1.5.7.2")
+            // The choices are numbered by the evening's place in the list of all seven: 1 = Findley, 2 = toner, 3 = niacinamide, 4 = Vitamin C, 5 = both, 6 = rest, 7 = alpha arbutin.
             assertNull(r.where("1.5.8.1"), "no Findley evening to choose")
-            (2..6).forEach { assertNotNull(r.where("1.5.8.$it"), "choice $it is still there") }
+            (2..7).forEach { assertNotNull(r.where("1.5.8.$it"), "choice $it is still there") }
         } finally {
             r.scene.close()
         }
@@ -351,7 +364,7 @@ class SkinCareItemsUiTest {
         val removed = rig(SkinCareStore(null).also { it.retire(Product.GLYCOLIC) }, page = Page.SKIN_CARE)
         try {
             kept.pointerAway(); removed.pointerAway()
-            assertTrue(kept.settle().toBitmap().pinkPixels() > 20, "the page lists the Findley treatment: its pink code is on the page")
+            assertTrue(kept.settle().toBitmap().pinkPixels() > 10, "the page lists the Findley treatment: its pink code is on the page")
             val listed = assertNotNull(kept.where("4.6"), "the evenings list (PC4.6)")
             assertTrue(kept.settle().toBitmap().pinkIn(listed) > 15, "the evenings list marks the Findley nights with its pink code")
             assertEquals(0, removed.settle().toBitmap().pinkIn(removed.where("4.6")!!), "taken off: not one pink marker is left in the evenings list")
@@ -369,86 +382,84 @@ class SkinCareItemsUiTest {
         return SkinCareStore(file)
     }
 
-    // ---- the window of evenings: the two nights before, tonight and the two after ----
+    // ---- the wheel: the last evening used, the day picked and the next one (2026-12-13) ----
 
-    @Test fun theCardListsTheLastTwoNightsTonightAndTheNextTwoAndNoMore() {
+    /** The last evening before today with something on, ticked as done — so the wheel has one above tonight. */
+    private fun tickTheLastEvening(skin: SkinCareStore) {
+        val last = skin.plan(today, 2, WorkSchedule.EMPTY, SeasonalUv).last { it.date.isBefore(today) && it.eveningKind != EveningKind.REST }
+        skin.toggleEvening(last.date, last.eveningKind)
+    }
+
+    @Test fun theCardShowsTheLastEveningUsedTonightAndTheNextAndNoMore() {
         val skin = skinBeganDaysAgo(10)
+        tickTheLastEvening(skin)
         val r = rig(skin)
         try {
-            (1..5).forEach { assertNotNull(r.where("1.5.7.$it"), "a pencil on row $it: the two nights before, tonight, then two more") }
-            assertNull(r.where("1.5.7.6"), "and no sixth row: the card lists no more than that")
-            val days = skin.plan(today, 2, WorkSchedule.EMPTY, SeasonalUv).filter { !it.date.isBefore(today.minusDays(2)) }
-            assertEquals(listOf(today.minusDays(2), today.minusDays(1), today, today.plusDays(1), today.plusDays(2)), days.map { it.date }, "the five evenings the card is showing")
-            // A night with something on has a tick from two nights ago to tonight: the night before last PC1.5.6.2, last night PC1.5.6, tonight PC1.5.5; a rest night has none, and nor has a night still to come.
-            assertEquals(days[0].eveningKind != EveningKind.REST, r.where("1.5.6.2") != null, "the night before last's tick follows whether it was a rest night (${days[0].eveningKind})")
-            assertEquals(days[1].eveningKind != EveningKind.REST, r.where("1.5.6") != null, "last night's tick follows whether it was a rest night (${days[1].eveningKind})")
-            assertEquals(days[2].eveningKind != EveningKind.REST, r.where("1.5.5") != null, "and so does tonight's (${days[2].eveningKind})")
-            val pencils = (1..5).map { r.where("1.5.7.$it")!! }
-            pencils.zipWithNext().forEach { (above, below) -> assertTrue(above.bottom <= below.top, "the rows go down in order: last night first") }
-            r.shot("skincare_card_window")
+            val before = assertNotNull(r.where("1.5.18"), "the last evening used (PC1.5.18)")
+            val pencil = assertNotNull(r.where("1.5.7.2"), "tonight's pencil (PC1.5.7.2)")
+            val after = assertNotNull(r.where("1.5.19"), "the next evening (PC1.5.19)")
+            assertTrue(before.bottom <= pencil.top && pencil.bottom <= after.top, "one above, one below: $before $pencil $after")
+            listOf("1.5.7.1", "1.5.7.3", "1.5.6", "1.5.6.2").forEach { assertNull(r.where(it), "no other row has its own buttons: $it") }
+            r.shot("skincare_card_wheel")
         } finally {
             r.scene.close()
         }
     }
 
-    @Test fun theTwoNightsBeforeAreSmallerAndFainterThanTonightAndTheNightsAfter() {
+    @Test fun theEveningsEitherSideAreAsBrightAsTonight() {
         val skin = skinBeganDaysAgo(10)
+        tickTheLastEvening(skin)
         val r = rig(skin)
         try {
-            val days = skin.plan(today, 2, WorkSchedule.EMPTY, SeasonalUv).filter { !it.date.isBefore(today.minusDays(2)) }
-            val rows = (1..5).map { assertNotNull(r.where("1.5.7.$it"), "row $it") }
-            // Smaller: less padding, a smaller chip and a smaller ✓ than the rows from tonight on.
-            val past = com.example.a2desktop.ui.skinRowLook(true)
-            val now = com.example.a2desktop.ui.skinRowLook(false)
-            assertTrue(past.verticalPadding < now.verticalPadding && past.chip < now.chip && past.tick < now.tick, "$past against $now")
-            assertEquals(0.75f, past.alpha, "three quarters brightness for the nights before")
-            assertEquals(1f, now.alpha, "full for tonight and the nights after")
-            // Fainter: the brightest text on a past row is dimmer than on tonight's (75% against 100%), both being rows with a product on.
+            val card = assertNotNull(r.where("1.5"))
+            val before = assertNotNull(r.where("1.5.18"))
+            val after = assertNotNull(r.where("1.5.19"))
+            val pencil = assertNotNull(r.where("1.5.7.2"))
+            r.pointerAway()
             val bmp = r.settle().toBitmap()
-            fun brightest(row: Rect): Int {
+            /** The brightest white-ish pixel (the text: a coloured chip is ignored by taking the lowest channel) in [area]. */
+            fun brightest(area: Rect): Int {
                 var best = 0
-                for (y in (row.top - 6f).toInt()..(row.bottom + 6f).toInt()) for (x in (row.left - 230f).toInt() until (row.left - 30f).toInt()) {
+                for (y in area.top.toInt() until area.bottom.toInt()) for (x in area.left.toInt() until area.right.toInt()) {
                     val c = bmp.getColor(x, y)
-                    // The date text is white-ish: ignore the coloured chip by taking the lowest channel.
                     best = maxOf(best, minOf((c shr 16) and 0xFF, (c shr 8) and 0xFF, c and 0xFF))
                 }
                 return best
             }
-            val withProduct = days.indices.filter { days[it].eveningKind != EveningKind.REST }
-            val pastRow = withProduct.firstOrNull { it < 2 }
-            val tonightRow = withProduct.firstOrNull { it == 2 }
-            if (pastRow != null && tonightRow != null) {
-                val dim = brightest(rows[pastRow])
-                val full = brightest(rows[tonightRow])
-                assertTrue(dim < full - 20, "the past row's text is dimmer ($dim against $full)")
-                assertTrue(dim > full * 0.55f, "but only to about three quarters, not gone ($dim against $full)")
+            val tonight = brightest(Rect(card.left, pencil.top, pencil.left - 4f, pencil.bottom))
+            listOf(before, after).forEach { side ->
+                val dim = brightest(side)
+                assertTrue(dim > tonight - 40, "not faded (2026-12-23): as bright as tonight's ($dim against $tonight)")
             }
-            r.shot("skincare_card_two_nights_before")
         } finally {
             r.scene.close()
         }
     }
 
-    @Test fun aRoutineThatBeganTodayHasNoLastNightYetSoTheCardStartsWithTonight() {
+    @Test fun aRoutineThatBeganTodayHasNothingAboveTonightYet() {
         val r = rig(SkinCareStore(null))
         try {
-            (1..3).forEach { assertNotNull(r.where("1.5.7.$it"), "a pencil on row $it: tonight and the two after it") }
-            assertNull(r.where("1.5.7.4"), "no fourth row: nothing before tonight to show")
+            assertNotNull(r.where("1.5.7.2"), "tonight")
+            assertNotNull(r.where("1.5.19"), "and the next evening under it")
+            assertNull(r.where("1.5.18"), "nothing before tonight to show")
             assertNull(r.where("1.5.6"), "and no tick for a last night that is not in the routine")
         } finally {
             r.scene.close()
         }
     }
 
-    @Test fun theSupplementsCardIsAtTheTopOfTheLeftColumnAndTheSkinCareCardUnderIt() {
+    @Test fun theLeftColumnIsToDoThenRecordSkinCareAndSupplements() {
         val r = rig()
         try {
+            val header = assertNotNull(r.where("1.1"), "the page header (PC1.1)")
+            assertNull(r.where("1.19"), "the date block that was above the column is gone (2026-12-16)")
             val supplements = assertNotNull(r.where("1.8"), "the Supplements card (PC1.8)")
             val skin = assertNotNull(r.where("1.5"), "the Skin care card (PC1.5)")
-            assertTrue(supplements.bottom <= skin.top, "Supplements above, Skin care below: supplements ends ${supplements.bottom}, skin care starts ${skin.top}")
+            val todo = assertNotNull(r.where("1.16"), "the To do card (PC1.16)")
+            val record = assertNotNull(r.where("1.4"), "the Record card (PC1.4)")
+            assertTrue(todo.top - header.bottom in 0f..24f, "To do comes first, straight under the page header: ${header.bottom}, ${todo.top}")
+            assertTrue(todo.bottom <= record.top && record.bottom <= skin.top && skin.bottom <= supplements.top, "then Record, Skin care and Supplements: $todo $record $skin $supplements")
             assertEquals(supplements.left, skin.left, 1f, "the same column")
-            val journal = assertNotNull(r.where("1.4"), "the Journal card (PC1.4)")
-            assertTrue(journal.top < 100f && journal.bottom <= supplements.top, "the Journal card is right at the top, under the top bar, with the Supplements card under it: ${journal.top}, ${supplements.top}")
         } finally {
             r.scene.close()
         }
@@ -461,16 +472,16 @@ class SkinCareItemsUiTest {
         skin.ensureStarted(today)
         val r = rig(skin)
         try {
-            val week = plan(skin).filter { !it.date.isBefore(today) }.take(3) // tonight and the two evenings after it (a routine that began today has no night before yet)
+            val week = plan(skin).filter { !it.date.isBefore(today) }.take(3) // tonight and the two evenings after it
             assertEquals(3, week.size)
             week.forEachIndexed { index, day ->
-                val position = index + 1
-                val bang = r.where("1.5.11.$position")
+                if (index > 0) r.clickDay(day.date)
+                val bang = r.where("1.5.11.2")
                 if (day.eveningKind == EveningKind.REST) {
                     assertNull(bang, "${day.date} is a rest night: nothing to ask about")
                 } else {
-                    val b = assertNotNull(bang, "${day.date} (${day.eveningKind}): a ! (PC1.5.11.$position)")
-                    val pencil = assertNotNull(r.where("1.5.7.$position"), "its pencil")
+                    val b = assertNotNull(bang, "${day.date} (${day.eveningKind}): a ! (PC1.5.11.2)")
+                    val pencil = assertNotNull(r.where("1.5.7.2"), "its pencil")
                     assertTrue(b.right <= pencil.left + 1f, "the ! is before the pencil, at the end of the name: ! ends ${b.right}, pencil starts ${pencil.left}")
                     assertEquals(pencil.center.y, b.center.y, 4f, "on the same line")
                 }
@@ -487,16 +498,17 @@ class SkinCareItemsUiTest {
         val r = rig(skin)
         try {
             val week = plan(skin).filter { !it.date.isBefore(today) }.take(5)
-            val serum = week.indexOfFirst { it.eveningKind.serum } + 1
-            assertTrue(serum > 1, "a serum night follows the exfoliating one tonight")
-            r.clickGroup("1.5.11.1")
+            val serum = week.indexOfFirst { it.eveningKind.serum }
+            assertTrue(serum > 0, "a serum night follows the exfoliating one tonight")
+            r.clickGroup("1.5.11.2")
             val findley = assertNotNull(r.where("1.5.12"), "the window about tonight's product (PC1.5.12)")
             r.pointerAway()
             val first = r.settle().toBitmap()
             r.shot("skincare_info_window")
             r.clickGroup("1.5.12.1")
             assertNull(r.where("1.5.12"), "Close puts it away")
-            r.clickGroup("1.5.11.$serum")
+            r.clickDay(week[serum].date)
+            r.clickGroup("1.5.11.2")
             r.pointerAway()
             val second = r.settle().toBitmap()
             assertTrue(first.differs(second, findley), "the serum evening's window says other things than the Findley treatment's")
@@ -511,7 +523,7 @@ class SkinCareItemsUiTest {
         val kept = rig(skin)
         val without = rig(SkinCareStore(null).also { it.ensureStarted(today); it.retire(Product.MOISTURISER) })
         try {
-            kept.clickGroup("1.5.11.1"); without.clickGroup("1.5.11.1")
+            kept.clickGroup("1.5.11.2"); without.clickGroup("1.5.11.2")
             val area = kept.where("1.5.12")!!
             kept.pointerAway(); without.pointerAway()
             assertTrue(kept.settle().toBitmap().differs(without.settle().toBitmap(), area), "with the moisturiser off the list, the window no longer describes it")

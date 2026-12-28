@@ -40,7 +40,7 @@ import kotlin.test.assertTrue
  * means, which job it belongs to, what the folders say, and what status it all adds up to.
  */
 class JobTrackerTest {
-    private val account = "alexrobinson@gmail.com"
+    private val account = "alexr@gmail.com"
 
     private fun kind(subject: String, body: String, fromMe: Boolean = false) = classifyEmail(subject, body, fromMe)?.kind
 
@@ -113,7 +113,7 @@ class JobTrackerTest {
     @Test fun yourOwnMailCanOnlyMeanYouApplied() {
         assertEquals(EmailKind.SENT_APPLICATION, kind("Application for IT Technician - Alex", "Please find my CV attached.", fromMe = true))
         assertNull(classifyEmail("Re: Interview on Tuesday", "Thank you for the invitation to interview, I can attend.", fromMe = true))
-        assertTrue(isFromAccount("\"Alex\" <AlexRobinson@gmail.com>", account), "case doesn't matter")
+        assertTrue(isFromAccount("\"Alex\" <AlexR@gmail.com>", account), "case doesn't matter")
         assertTrue(!isFromAccount("Recruiter <jobs@acme.co.uk>", account))
     }
 
@@ -126,11 +126,11 @@ class JobTrackerTest {
     }
 
     @Test fun theSameGmailMailboxIsRecognisedWhateverItsSpelling() {
-        assertTrue(com.example.a2desktop.logic.sameMailbox("robinson8@gmail.com", "Robinson8@Googlemail.com"), "googlemail.com is gmail.com")
-        assertTrue(com.example.a2desktop.logic.sameMailbox("robin.son8@gmail.com", "robinson8+jobs@gmail.com"), "Gmail ignores dots and +tags")
-        assertTrue(!com.example.a2desktop.logic.sameMailbox("robinson8@gmail.com", "robinson9@gmail.com"), "another mailbox is another mailbox")
+        assertTrue(com.example.a2desktop.logic.sameMailbox("user1@gmail.com", "User1@Googlemail.com"), "googlemail.com is gmail.com")
+        assertTrue(com.example.a2desktop.logic.sameMailbox("us.er1@gmail.com", "user1+jobs@gmail.com"), "Gmail ignores dots and +tags")
+        assertTrue(!com.example.a2desktop.logic.sameMailbox("user1@gmail.com", "user2@gmail.com"), "another mailbox is another mailbox")
         assertTrue(!com.example.a2desktop.logic.sameMailbox("a.b@example.com", "ab@example.com"), "other providers keep their dots")
-        assertTrue(isFromAccount("\"Alex\" <Robinson8@googlemail.com>", "robinson8@gmail.com"), "mail from the mailbox, spelled the other way, is still yours")
+        assertTrue(isFromAccount("\"Alex\" <User1@googlemail.com>", "user1@gmail.com"), "mail from the mailbox, spelled the other way, is still yours")
     }
 
     @Test fun sendersAreSplitIntoNameAndDomain() {

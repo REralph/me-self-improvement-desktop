@@ -53,7 +53,7 @@ import org.jetbrains.skia.Image
 class SupplementsUiTest {
     private val today = LocalDate.of(2026, 11, 16) // a Monday in vitamin D season
     private val width = 1360
-    private val height = 1000
+    private val height = 2000 // tall: the Supplements are at the foot of the left column (since 2026-12-13), and the whole card is wanted in view
     private val dummy = java.awt.Panel()
 
     private class NoPhone : SnapshotSource {
@@ -195,9 +195,9 @@ class SupplementsUiTest {
         }
     }
 
-    // ---- the "!" between the name and the tick ----
+    // ---- the "!" left of the name (2026-12-13), the tick at the end of the row ----
 
-    @Test fun everySupplementOnTheCardHasABangThenATickAtTheEndOfItsRowAndNoTakeButton() {
+    @Test fun everySupplementOnTheCardHasABangBeforeItsNameATickAtTheEndOfItsRowAndNoTakeButton() {
         val r = rig()
         try {
             val ids = r.groups()
@@ -210,8 +210,8 @@ class SupplementsUiTest {
                 assertTrue(bang in ids, "$tick has no ! ($bang)")
                 val t = r.where(tick)!!
                 val b = r.where(bang)!!
-                assertTrue(b.right <= t.left, "the ! is before the tick, between it and the name")
-                assertTrue(t.left - b.right <= 8f, "right beside the tick, not left behind by the name: ${t.left - b.right} dp apart")
+                assertTrue(b.right <= t.left, "the ! is left of the tick")
+                assertTrue(b.left - group.left - 62f in 0f..8f, "at the left of the row, just before the name (after the 62 dp of the part of the day): ${b.left - group.left} dp from the edge")
                 assertEquals(t.center.y, b.center.y, 4f, "on the same line")
             }
             val creatine = r.where("1.8.1.4")!!
@@ -332,7 +332,7 @@ class SupplementsUiTest {
             fun nameColour(g: Rect): Int {
                 var best = 0
                 var brightest = -1
-                for (y in g.top.toInt() until (g.top + 22f).toInt()) for (x in g.left.toInt() until (g.left + 72f).toInt()) {
+                for (y in g.top.toInt() until (g.top + 22f).toInt()) for (x in g.left.toInt() until (g.left + 60f).toInt()) {
                     val c = bitmap.getColor(x, y) and 0xFFFFFF
                     val sum = ((c shr 16) and 0xFF) + ((c shr 8) and 0xFF) + (c and 0xFF)
                     if (sum > brightest) { brightest = sum; best = c }
@@ -502,7 +502,7 @@ class SupplementsUiTest {
             r.openAddWindow()
             val name = r.where("1.8.9.1")!!
             r.click(Offset(name.left + 80f, name.center.y))
-            r.type("Rhodiola") // not one Mimi has limits for (ashwagandha is now)
+            r.type("Rhodiola") // not one ME has limits for (ashwagandha is now)
             r.shot("add_unknown")
             r.clickGroup("1.8.9.7")
             val item = r.mine.items.single()

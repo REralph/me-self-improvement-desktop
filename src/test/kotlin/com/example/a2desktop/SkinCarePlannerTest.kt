@@ -494,6 +494,44 @@ class SkinCarePlannerTest {
         assertEquals(EveningKind.REST, next.eveningKind)
     }
 
+    // ---- a missed night keeps its place in the order (2026-12-16) ----
+
+    /** A glycolic night done on the 19th after a niacinamide on the 16th: the 20th is blank, the 21st is Vitamin C, the 22nd would be glycolic again. */
+    private fun orderLog(vararg extra: Pair<LocalDate, EveningKind>) = SkinCareLog(
+        glycolicNights = setOf(oct19),
+        eveningsDone = setOf(oct19, oct19.minusDays(3)) + extra.map { it.first },
+        eveningKinds = mapOf(oct19.minusDays(3) to EveningKind.CALM) + extra,
+    )
+
+    @Test fun aMissedSerumComesBeforeTheNextGlycolic() {
+        val plan = planRoutine(oct19.plusDays(3), oct19, 2, orderLog(), noWork, confirmFrom = oct19)
+        assertEquals(EveningKind.BRIGHTEN, plan[2].eveningKind)
+        assertTrue(plan[2].missed, "nobody ticked the Vitamin C of the 21st")
+        assertEquals(EveningKind.BRIGHTEN, plan[3].eveningKind, "so it is still next, not the glycolic")
+        assertTrue(plan[3].why.contains("missed"), plan[3].why)
+        assertTrue(plan[4].glycolicTonight, "and the glycolic follows the night after")
+    }
+
+    @Test fun aSerumThatKeepsBeingMissedKeepsItsPlace() {
+        val plan = planRoutine(oct19.plusDays(7), oct19, 1, orderLog(), noWork, confirmFrom = oct19)
+        assertTrue((2..7).all { plan[it].eveningKind == EveningKind.BRIGHTEN }, plan.map { it.eveningKind }.toString())
+        assertTrue(plan[8].glycolicTonight)
+    }
+
+    @Test fun onceTheSerumIsDoneTheOrderCarriesOn() {
+        val log = orderLog(oct19.plusDays(3) to EveningKind.BRIGHTEN)
+        val plan = planRoutine(oct19.plusDays(4), oct19, 0, log, noWork, confirmFrom = oct19)
+        assertTrue(plan.last().glycolicTonight, plan.last().why)
+    }
+
+    @Test fun anExfoliantTheUserChoosesIsNotHeldBackByAMissedSerum() {
+        val log = orderLog().copy(chosenKinds = mapOf(oct19.plusDays(3) to EveningKind.TONER))
+        val plan = planRoutine(oct19.plusDays(3), oct19, 2, log, noWork, confirmFrom = oct19)
+        assertEquals(EveningKind.TONER, plan[3].eveningKind)
+        assertEquals(EveningKind.REST, plan[4].eveningKind)
+        assertEquals(EveningKind.BRIGHTEN, plan[5].eveningKind, "the missed serum goes on the first free night")
+    }
+
     @Test fun theRoutineStartsWhenItWasFirstLookedAtAndNeverMoreThanAYearBack() {
         assertEquals(oct19, routineStart(null, oct19))
         assertEquals(oct19.minusDays(10), routineStart(oct19.minusDays(10), oct19))

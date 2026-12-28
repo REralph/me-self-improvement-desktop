@@ -17,7 +17,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 import kotlinx.coroutines.delay
 
-// The slow starry-snow background behind both Mimi apps (desktop and phone carry this same file; only the package line differs, and a test
+// The slow starry-snow background behind both ME apps (desktop and phone carry this same file; only the package line differs, and a test
 // fails if the two ever differ). Small points of light drift slowly downwards with a gentle sideways sway and a soft twinkle, like stars and
 // snow in slow motion. Everything is a fraction of the screen, so the same layout fits any window. The motion is plain maths of the time
 // ([starX], [starY], [starAlpha]) and the stars are made once from a fixed seed, so it is the same every launch and can be tested.

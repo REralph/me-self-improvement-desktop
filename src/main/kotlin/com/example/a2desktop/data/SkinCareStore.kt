@@ -46,9 +46,12 @@ internal data class SkinCareFile(
     val eveningsSkipped: List<Long> = emptyList(),
     /** Epoch day -> [EveningKind] name, for evenings whose product the user chose with the edit button. */
     val chosenKinds: Map<Long, String> = emptyMap(),
+    /** The built-in products taken off the list, and the town the UV forecast is for (both shared with the phone since 2026-12-16). */
+    val removedProducts: List<String> = emptyList(),
+    val town: String = "",
 )
 
-/** The products taken off the list, by name (see [SkinCareStore.retired]); a file of its own so what the phone sends never wipes it. */
+/** Products taken off the list here before the phone kept that list too, by name (see [SkinCareStore.retired]); a file of its own so what an older phone app sends never wipes it. */
 @Serializable
 internal data class SkinRemovedFile(val removed: List<String> = emptyList())
 
@@ -56,7 +59,7 @@ internal fun SkinState.toFile(): SkinCareFile = toWire().let { w ->
     SkinCareFile(
         glycolicNights = w.glycolicNights, morningsDone = w.morningsDone, eveningsDone = w.eveningsDone,
         customProducts = products, tonerNights = w.tonerNights, eveningKinds = w.eveningKinds,
-        startedOn = w.startedOn, confirmFrom = w.confirmFrom, eveningsSkipped = w.eveningsSkipped, chosenKinds = w.chosenKinds,
+        startedOn = w.startedOn, confirmFrom = w.confirmFrom, eveningsSkipped = w.eveningsSkipped, chosenKinds = w.chosenKinds, removedProducts = w.removedProducts, town = w.town,
     )
 }
 
@@ -65,6 +68,7 @@ internal fun SkinCareFile.toState(): SkinState = SkinState.fromWire(
         glycolicNights = glycolicNights, morningsDone = morningsDone, eveningsDone = eveningsDone, tonerNights = tonerNights,
         eveningKinds = eveningKinds, eveningsSkipped = eveningsSkipped, chosenKinds = chosenKinds, startedOn = startedOn, confirmFrom = confirmFrom,
         customProducts = customProducts.map { com.example.a2desktop.link.LinkCustomProduct(it.name, it.note) },
+        removedProducts = removedProducts, town = town,
     ),
 )
 
@@ -106,12 +110,18 @@ class SkinCareStore(private val file: File? = null) {
     /** Where the products taken off the list are kept: a small file beside the record, never touched by what the phone sends (null = in memory only). */
     private val removedFile: File? = file?.let { File(it.parentFile, "skincare-removed.json") }
 
+    /** Taken off here while the phone app didn't keep the list: handed to the phone as soon as it does (see [handOverRemoved]). */
+    private var removedHere: Set<Product> by mutableStateOf(readRetired())
+    private var handingOver = false
+
+    /** Whether the connected phone keeps the removed products and the town (the desktop sets it from what the phone says it can do). */
+    var phoneShares = false
+
     /**
-     * The built-in products the user has taken off their list (the gear on the Skin care card). Kept on THIS PC only — the phone's own plan still has them —
-     * and used by [plan], so the card, the Calendar's markers, the Skin care page and the Kindle page all plan without them.
+     * The built-in products the user has taken off their list (the gear on the Skin care card) — one list on this PC and the phone (2026-12-16) — used by [plan], so the card,
+     * the Calendar's markers, the Skin care page and the Kindle page all plan without them.
      */
-    var retired: Set<Product> by mutableStateOf(readRetired())
-        private set
+    val retired: Set<Product> get() = state.removed + removedHere
 
     private fun readRetired(): Set<Product> {
         val names = removedFile?.let { f -> runCatching { json.decodeFromString<SkinRemovedFile>(f.readText()).removed }.getOrNull() } ?: return emptySet()
@@ -121,9 +131,13 @@ class SkinCareStore(private val file: File? = null) {
     private fun saveRetired() {
         val f = removedFile ?: return
         runCatching {
+            if (removedHere.isEmpty()) {
+                f.delete()
+                return
+            }
             f.parentFile?.mkdirs()
             val temp = File(f.parentFile, f.name + ".tmp")
-            temp.writeText(json.encodeToString(SkinRemovedFile(retired.map { it.name })))
+            temp.writeText(json.encodeToString(SkinRemovedFile(removedHere.map { it.name })))
             Files.move(temp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }.onFailure { CrashLog.record("Couldn't save the removed skin-care products (skincare-removed.json)", it) }
     }
@@ -132,16 +146,51 @@ class SkinCareStore(private val file: File? = null) {
     @Synchronized
     fun retire(product: Product) {
         if (product !in REMOVABLE_PRODUCTS || product in retired) return
-        retired = retired + product
-        saveRetired()
+        // Until a phone that keeps the list is connected, it is noted here (and handed over then).
+        if (!phoneShares) {
+            removedHere = removedHere + product
+            saveRetired()
+        } else {
+            change(command("skin.setRemoved", name = product.name, flag = true)) { it.setRemoved(product, true) }
+        }
     }
 
     /** Puts a product taken off the list back. */
     @Synchronized
     fun restore(product: Product) {
-        if (product !in retired) return
-        retired = retired - product
-        saveRetired()
+        if (product in removedHere) {
+            removedHere = removedHere - product
+            saveRetired()
+        }
+        if (product in state.removed) change(command("skin.setRemoved", name = product.name, flag = false)) { it.setRemoved(product, false) }
+    }
+
+    /** Sends the phone the products taken off here before it kept the list, then forgets this PC's own note of them. */
+    private fun handOverRemoved() {
+        if (!phoneShares || removedHere.isEmpty()) return
+        val missing = removedHere - state.removed
+        if (missing.isEmpty()) {
+            removedHere = emptySet()
+            saveRetired()
+            return
+        }
+        val send = sender ?: return
+        if (handingOver) return
+        handingOver = true
+        send.send(missing.map { command("skin.setRemoved", name = it.name, flag = true) }) { handingOver = false }
+    }
+
+    /** The town the plan's UV forecast is for, as the phone is to know it; sent quietly (a phone that can't be reached gets it later). */
+    @Synchronized
+    fun setTown(town: String) {
+        if (town == state.town) return
+        val send = sender
+        if (send == null) {
+            state = state.setTown(town)
+            save()
+        } else if (phoneShares) {
+            send.send(listOf(command("skin.setTown", name = town))) {}
+        }
     }
 
     /**
@@ -177,6 +226,7 @@ class SkinCareStore(private val file: File? = null) {
             state = next
             save()
         }
+        handOverRemoved()
     }
 
     /** Keeps a copy of the file as it is (`skincare.json.before-phone`, once) before the phone's record first replaces this one. */

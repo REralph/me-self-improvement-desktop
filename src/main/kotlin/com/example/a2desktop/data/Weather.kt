@@ -110,8 +110,11 @@ internal fun parseDaily(body: String): DailyWeather {
 
 /** Open-Meteo (open-meteo.com): free for personal use, no account or key. */
 class OpenMeteoService(
-    private val client: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build(),
+    givenClient: HttpClient? = null,
 ) : WeatherService {
+    // Made at the first look at the weather (on the store's background thread), not while the window is being put up: setting up Java's secure-connection machinery takes a noticeable moment.
+    private val client: HttpClient by lazy { givenClient ?: HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build() }
+
     override fun search(name: String): WeatherResult<List<Place>> = get(
         "https://geocoding-api.open-meteo.com/v1/search?name=${URLEncoder.encode(name.trim(), Charsets.UTF_8)}&count=5&language=en&format=json",
         ::parseSearch,
@@ -151,7 +154,12 @@ internal data class WeatherFile(
     val uv: Map<Long, Double> = emptyMap(),
     /** Epoch day -> the day's highest temperature in °C (absent in files saved before temperatures were shown). */
     val tempMax: Map<Long, Double> = emptyMap(),
+    /** The user stopped using a forecast: don't take another town up by itself. */
+    val off: Boolean = false,
 )
+
+@Serializable
+internal data class KindleTown(val place: Place? = null)
 
 /** A forecast older than this isn't trusted any more: the plan goes back to the seasonal estimate. */
 private const val TRUST_HOURS = 48L
@@ -168,12 +176,21 @@ class WeatherStore(
     private val file: File? = null,
     private val service: WeatherService? = null,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    /** A town already chosen elsewhere (the Kindle page's), used until one is chosen here — so the UV works without typing it twice. */
+    private val fallback: () -> Place? = { null },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
     var place by mutableStateOf<Place?>(null)
         private set
+    /** Whether the user stopped using a forecast (see [clear]). */
+    var off by mutableStateOf(false)
+        private set
+
+    /** The town as the phone is told it ("latitude,longitude,name"), "" after [clear], or null when none was ever chosen (the phone is then told nothing). */
+    val townForPhone: String?
+        get() = place?.let { String.format(Locale.ROOT, "%.2f,%.2f,%s", it.latitude, it.longitude, it.name) } ?: if (off) "" else null
     var forecast by mutableStateOf<UvForecast?>(null)
         private set
 
@@ -192,6 +209,8 @@ class WeatherStore(
 
     init {
         val saved = file?.let { f -> runCatching { json.decodeFromString<WeatherFile>(f.readText()) }.getOrNull() }
+        off = saved?.off == true
+        if (saved?.place == null && !off) place = fallback()
         if (saved?.place != null) {
             place = saved.place
             if (saved.uv.isNotEmpty()) {
@@ -235,6 +254,7 @@ class WeatherStore(
 
     /** Uses [chosen] for the forecast from now on, and fetches it. */
     fun choose(chosen: Place) {
+        off = false
         place = chosen
         forecast = null
         matches = emptyList()
@@ -249,7 +269,9 @@ class WeatherStore(
         forecast = null
         matches = emptyList()
         message = null
-        runCatching { file?.delete() }
+        off = true
+        // With another town to fall back on, remember that the user said no; otherwise there is nothing to remember.
+        runCatching { if (fallback() == null) file?.delete() else file?.writeText(json.encodeToString(WeatherFile(off = true))) }
     }
 
     /** Fetches the forecast for the chosen town unless a recent one is held (or [force]). Never throws. */
@@ -307,9 +329,13 @@ class WeatherStore(
 
     companion object {
         /** The real thing: the file next to the pairing in `%APPDATA%\a2-desktop`, and Open-Meteo for the forecast. */
-        fun default(): WeatherStore = WeatherStore(
-            File(File(System.getenv("APPDATA") ?: System.getProperty("user.home"), "a2-desktop"), "weather.json"),
-            OpenMeteoService(),
-        )
+        fun default(): WeatherStore {
+            val folder = File(System.getenv("APPDATA") ?: System.getProperty("user.home"), "a2-desktop")
+            return WeatherStore(File(folder, "weather.json"), OpenMeteoService(), fallback = { kindleTown(File(folder, "kindle.json")) })
+        }
+
+        /** The town the Kindle page was given: only that is read from its settings file, and nothing is written. */
+        internal fun kindleTown(file: File): Place? =
+            runCatching { Json { ignoreUnknownKeys = true }.decodeFromString<KindleTown>(file.readText()).place }.getOrNull()
     }
 }

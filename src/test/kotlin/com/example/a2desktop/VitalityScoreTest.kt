@@ -15,16 +15,15 @@ import com.example.a2desktop.logic.PointMoves
 import com.example.a2desktop.logic.SKIN_KEY
 import com.example.a2desktop.logic.VITALITY_RECENT_DAYS
 import com.example.a2desktop.logic.VitalityBand
+import com.example.a2desktop.logic.ScoreLine
 import com.example.a2desktop.logic.VitalityPeriod
+import com.example.a2desktop.logic.scoreLine
+import com.example.a2desktop.logic.scoreLineOver
 import com.example.a2desktop.logic.cellPoints
 import com.example.a2desktop.logic.periodScore
 import com.example.a2desktop.logic.runningTotals
 import com.example.a2desktop.logic.bankedPoints
 import com.example.a2desktop.logic.dayVitality
-import com.example.a2desktop.logic.ladderAlpha
-import com.example.a2desktop.logic.moodHints
-import com.example.a2desktop.logic.moodLadder
-import com.example.a2desktop.logic.moodTrail
 import com.example.a2desktop.logic.movesSummary
 import com.example.a2desktop.logic.parts
 import com.example.a2desktop.logic.pointMoves
@@ -33,7 +32,6 @@ import com.example.a2desktop.logic.pointShares
 import com.example.a2desktop.logic.pointSharesSoFar
 import com.example.a2desktop.logic.scoreText
 import com.example.a2desktop.logic.toEarn
-import com.example.a2desktop.logic.trailAlpha
 import com.example.a2desktop.logic.vitalityTotal
 import com.example.a2desktop.logic.weekBanked
 import com.example.a2desktop.logic.withAllowance
@@ -45,8 +43,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * The Vitality SCORE and where its points go (2026-11-30): a day banks what it has really earned (today only so far), the score adds the days up and is never a percentage, the lists of gains and losses add up to exactly what the
- * day banked, and the companion's trail and ladder of moods. Plain numbers.
+ * The Vitality SCORE and where its points go (2026-11-30): a day banks what it has really earned (today only so far), the score adds the days up and is never a percentage, and the lists of gains and losses add up to exactly what the
+ * day banked. Plain numbers.
  */
 class VitalityScoreTest {
     private val today = LocalDate.of(2026, 11, 25)
@@ -307,11 +305,12 @@ class VitalityScoreTest {
         assertEquals(BONUS_POINTS, moves.gained.first { it.kind == MoveKind.BONUS }.points)
     }
 
-    @Test fun aDayAtTheTopCannotEarnMoreFromTheGymAndTheCostsAreCutAtNought() {
+    @Test fun aDayAtTheTopCannotEarnMoreFromABonusThingButTheGymGoesOnTopAndTheCostsAreCutAtNought() {
         val full = day(date = today.minusDays(1), n = 5, taken = 5, gym = true, bonus = listOf("🧖 Sauna"))
-        assertEquals(100, full.bankedPoints())
-        assertEquals(100, full.pointMoves().gainedPoints, "the gym and the sauna had no room to add anything")
-        assertTrue(full.pointMoves().gained.none { it.kind == MoveKind.GYM || it.kind == MoveKind.BONUS })
+        assertEquals(110, full.bankedPoints())
+        assertEquals(110, full.pointMoves().gainedPoints, "the sauna had no room to add anything; the gym goes on top")
+        assertTrue(full.pointMoves().gained.none { it.kind == MoveKind.BONUS })
+        assertTrue(full.pointMoves().gained.any { it.kind == MoveKind.GYM })
         val wrecked = day(date = today.minusDays(1), n = 5, taken = 0, missed = 5, bad = List(4) { "😈 Bad$it" })
         assertEquals(0, wrecked.bankedPoints())
         assertEquals(0, wrecked.pointMoves().lost.filter { it.kind == MoveKind.BAD_HABIT }.sumOf { it.points }, "nothing earned, so nothing for a bad habit to take off")
@@ -339,59 +338,36 @@ class VitalityScoreTest {
         assertEquals("1,200 earned = 1,200 banked", movesSummary(PointMoves(listOf(PointMove(MoveKind.VITAMIN, "x", 1200)), emptyList(), emptyList()), 1200), "thousands get their comma")
     }
 
-    // ---- the trail and the ladder ----
+    // ---- the score as a line (2026-12-14) ----
 
-    private fun scored(back: Int, taken: Int, missed: Int): DayVitality = day(date = today.minusDays(back.toLong()), n = 10, taken = taken, missed = missed)
-
-    @Test fun theTrailIsTheMoodOnEachOfTheLastDaysAndEndsOnTheMoodHeHasNow() {
-        val days = (9 downTo 0).map { back -> scored(back, taken = if (back > 4) 0 else 10, missed = if (back > 4) 10 else 0) }
-        val trail = moodTrail(days)
-        assertEquals(VITALITY_RECENT_DAYS, trail.size)
-        assertEquals(days.takeLast(VITALITY_RECENT_DAYS).map { it.date }, trail.map { it.date })
-        assertEquals(VitalityBand.of(com.example.a2desktop.logic.vitalityScore(days)!!), trail.last().band)
-        val order = trail.map { it.band!!.ordinal }
-        assertEquals(order.sortedDescending(), order, "bad days at first, good days later: the mood only improves along the trail")
-        assertTrue(trail.first().band!!.ordinal > trail.last().band!!.ordinal)
+    @Test fun theLineIsGreenForWhatWasEarnedAndRedForWhatBadHabitsTookOff() {
+        val past = today.minusDays(1)
+        assertEquals(ScoreLine(earned = 80, takenOff = 0, total = 80, possible = 100), day(date = past, taken = 8, missed = 2).scoreLine(), "a missed dose is not red: it is just not earned")
+        assertEquals(ScoreLine(80, BAD_HABIT_DAMAGE, 80 - BAD_HABIT_DAMAGE, 100), day(date = past, taken = 8, missed = 2, bad = listOf("🍕 Takeaway")).scoreLine())
+        assertEquals(ScoreLine(0, BAD_HABIT_DAMAGE, 0, 100), day(date = past, taken = 0, missed = 10, bad = listOf("🍕 Takeaway")).scoreLine(), "the red still shows when there was nothing to take it from")
+        assertEquals(ScoreLine(100 + GYM_POWER_UP, 0, 100 + GYM_POWER_UP, 100), day(date = past, gym = true).scoreLine(), "the gym goes on top of the day's 100")
+        assertEquals(ScoreLine(100 + GYM_POWER_UP, BAD_HABIT_DAMAGE, 100 + GYM_POWER_UP - BAD_HABIT_DAMAGE, 100), day(date = past, gym = true, bad = listOf("🍕 Takeaway")).scoreLine(), "what was earned on top pays for part of the red")
     }
 
-    @Test fun aTrailDayWithNothingRecordedHeIsAsleep() {
-        val days = listOf(dayVitality(today.minusDays(1), today, emptyList(), emptyList(), false), dayVitality(today, today, emptyList(), emptyList(), false))
-        assertTrue(moodTrail(days).all { it.band == null })
+    @Test fun aStretchsLineAddsTheDaysUpAndItsGreenLessItsRedIsWhatTheStretchBanked() {
+        val record = (13 downTo 0).map { back ->
+            day(date = today.minusDays(back.toLong()), n = 10, taken = if (back % 3 == 0) 0 else 9, missed = if (back % 3 == 0) 10 else 1, bad = if (back % 2 == 0) listOf("🍕 Takeaway") else emptyList(), gym = back == 5)
+        }
+        record.forEach { d ->
+            val line = d.scoreLine()!!
+            assertEquals(d.bankedPoints(), line.total, "$d")
+            assertEquals(line.total, (line.earned - line.takenOff).coerceAtLeast(0), "$d")
+        }
+        listOf(VitalityPeriod.THREE_DAYS, VitalityPeriod.WEEK, VitalityPeriod.ALL).forEach { period ->
+            val line = scoreLineOver(record.takeLast(period.days ?: record.size))
+            val score = periodScore(record, period)
+            assertEquals(score.gathered, line.total, period.label)
+            assertEquals(score.possible, line.possible, period.label)
+            assertEquals(line.total, line.earned - line.takenOff, period.label)
+            assertTrue(line.takenOff > 0, "there were bad habits in ${period.label}")
+        }
+        assertEquals(ScoreLine(0, 0, 0, 0), scoreLineOver(emptyList()), "no days, no line")
     }
 
-    @Test fun theLadderRunsFromTheWorstToTheBestWithEachMoodsDistanceFromHis() {
-        val ladder = moodLadder(VitalityBand.STEADY)
-        assertEquals(VitalityBand.entries.reversed(), ladder.map { it.band })
-        assertEquals(listOf(-3, -2, -1, 0, 1, 2), ladder.map { it.offset }, "three worse, his own, two better")
-        assertEquals(0, ladder.single { it.band == VitalityBand.STEADY }.offset)
-        assertEquals(1, ladder.single { it.band == VitalityBand.STRONG }.offset, "one better")
-        assertEquals(-1, ladder.single { it.band == VitalityBand.RUN_DOWN }.offset, "one worse")
-        assertTrue(moodLadder(null).all { it.offset == 0 })
-    }
-
-    @Test fun theFurtherARungIsFromHisTheFainterItIsDrawnBetterAndWorseAlike() {
-        assertEquals(1f, ladderAlpha(0))
-        assertTrue(ladderAlpha(1) < ladderAlpha(0) && ladderAlpha(2) < ladderAlpha(1) && ladderAlpha(3) < ladderAlpha(2) && ladderAlpha(4) < ladderAlpha(3))
-        assertEquals(ladderAlpha(2), ladderAlpha(-2), "worse fades the same as better")
-        assertTrue(ladderAlpha(0, asleep = true) < 0.5f, "asleep, every rung is faint")
-    }
-
-    @Test fun theTrailFadesIntoThePastAndTodayIsInFull() {
-        val alphas = (0 until 7).map { trailAlpha(it, 7) }
-        assertEquals(1f, alphas.last(), 0.0001f)
-        assertTrue(alphas.zipWithNext().all { (older, newer) -> older < newer }, "each day before is fainter than the one after it: $alphas")
-        assertTrue(alphas.first() > 0.2f, "but the oldest can still be seen")
-        assertEquals(1f, trailAlpha(0, 1))
-    }
-
-    @Test fun theHintsSayHowFarToTheNextMoodUpAndHowMuchRoomThereIsBeforeTheOneBelow() {
-        val hints = moodHints(72, VitalityBand.STEADY)
-        assertEquals("🙂 Strong from an average of 75 a day — 3 more a day to get there", hints.better)
-        assertEquals("😕 Run down under 55 a day — you are 18 above that", hints.worse)
-        assertNull(moodHints(95, VitalityBand.RADIANT).better, "nothing better than the best")
-        assertNotNull(moodHints(95, VitalityBand.RADIANT).worse)
-        assertNull(moodHints(2, VitalityBand.OUT_COLD).worse, "nothing worse than the worst")
-        val asleep = moodHints(null, null)
-        assertTrue(asleep.better == null && asleep.worse == null, "asleep: nothing to say")
-    }
+    // (The tests of the row of his moods on the last days and of the ladder of moods went on 2026-12-07 with the two rows: they were taken off the card.)
 }

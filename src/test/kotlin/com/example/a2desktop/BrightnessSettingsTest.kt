@@ -7,9 +7,8 @@ import kotlin.test.assertEquals
 
 /** The two brightness settings the user tunes by small steps on the Calendar, pinned to where they were last set. */
 class BrightnessSettingsTest {
-    @Test fun theEmojiStillToComeAreFivePercentBrighterThanTheyWere() {
-        assertEquals(0.32f * 1.05f, SHADED_EMOJI, 1e-6f, "0.32 raised by 5%")
-        assertEquals(0.336f, SHADED_EMOJI, 1e-6f)
+    @Test fun theEmojiStillToComeAreAtThreeQuartersStrength() {
+        assertEquals(0.75f, SHADED_EMOJI, 1e-6f)
     }
 
     @Test fun theNeonOnTodayIsTenPercentDimmerThanWhenItWasHalf() {

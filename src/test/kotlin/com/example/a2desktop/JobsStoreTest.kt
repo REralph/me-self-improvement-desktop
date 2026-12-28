@@ -79,11 +79,21 @@ class JobsStoreTest {
 
     @Test fun theFirstRunHasTheRequestedMailboxNotConnectedAndEveryFolderAsAJob() {
         val s = store()
-        assertEquals(listOf("robinson8@gmail.com"), s.accounts.map { it.email }, "the user's own mailbox is the first section")
+        assertEquals(listOf("user1@gmail.com"), s.accounts.map { it.email }, "the user's own mailbox is the first section")
         assertFalse(s.accounts.single().connected)
         assertEquals(2, s.rows.size)
         assertEquals(JobStatus.NOT_SEEN, s.rows.single { it.title.startsWith("Northgate") }.status)
         assertEquals(JobStatus.REJECTED, s.rows.single { it.title.startsWith("Lakeside") }.status, "its folder says rejected")
+    }
+
+    @Test fun theRealAppLeavesTheFoldersForTheBackgroundSoItsWindowIsNotKeptWaiting() {
+        var looks = 0
+        val s = JobsStore(folders = { looks++; folders }, scope = scope, scanNow = false)
+        assertEquals(0, looks, "nothing is read while the store is being made")
+        assertEquals(0, s.rows.size)
+        s.scanInBackground()
+        assertEquals(1, looks)
+        assertEquals(2, s.rows.size, "and the page has its jobs as soon as the scan is done")
     }
 
     @Test fun connectingNeedsTheClientFileAndSaysWhatToDoWithoutOpeningAnything() {
@@ -412,7 +422,7 @@ class JobsStoreTest {
         val s = store(mail = mail)
         assertFalse(s.addAccount("not an address"))
         assertTrue("doesn't look like" in s.message.orEmpty())
-        assertFalse(s.addAccount("Robin.son8+jobs@Googlemail.com"), "the same mailbox spelled another way (capitals, dots, +tag, googlemail) is not added twice")
+        assertFalse(s.addAccount("Us.er1+jobs@Googlemail.com"), "the same mailbox spelled another way (capitals, dots, +tag, googlemail) is not added twice")
         assertTrue(s.addAccount("  second@example.com "))
         assertEquals(listOf(account, "second@example.com"), s.accounts.map { it.email })
         s.removeAccount("second@example.com")
@@ -455,11 +465,11 @@ class JobsStoreTest {
     @Test fun theConnectPageSummaryNamesTheConnectedMailboxes() {
         val none = emptyList<com.example.a2desktop.data.JobAccount>()
         assertEquals("No mailbox added", com.example.a2desktop.data.connectionSummary(none))
-        val off = com.example.a2desktop.data.JobAccount("robinson8@gmail.com", false, 0, 0)
-        val on = com.example.a2desktop.data.JobAccount("robinson8@gmail.com", true, 0, 0)
+        val off = com.example.a2desktop.data.JobAccount("user1@gmail.com", false, 0, 0)
+        val on = com.example.a2desktop.data.JobAccount("user1@gmail.com", true, 0, 0)
         assertEquals("Not connected", com.example.a2desktop.data.connectionSummary(listOf(off)))
-        assertEquals("Connected: robinson8@gmail.com", com.example.a2desktop.data.connectionSummary(listOf(on)))
-        assertEquals("Connected: robinson8@gmail.com, b@example.com", com.example.a2desktop.data.connectionSummary(listOf(on, off.copy(email = "x@example.com"), on.copy(email = "b@example.com"))))
+        assertEquals("Connected: user1@gmail.com", com.example.a2desktop.data.connectionSummary(listOf(on)))
+        assertEquals("Connected: user1@gmail.com, b@example.com", com.example.a2desktop.data.connectionSummary(listOf(on, off.copy(email = "x@example.com"), on.copy(email = "b@example.com"))))
         val mail = FakeMail()
         val s = store(mail = mail)
         assertEquals("Not connected", com.example.a2desktop.data.connectionSummary(s.accounts))

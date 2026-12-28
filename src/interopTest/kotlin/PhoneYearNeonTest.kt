@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,11 +22,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.a2.ui.calendar.YEAR_NEON_EDGE_DP
 import com.example.a2.ui.calendar.YearBand
 import com.example.a2.ui.calendar.YearMiddle
 import com.example.a2.ui.calendar.YearNeonSquare
-import com.example.a2.ui.calendar.yearLineOffsets
 import com.example.a2.ui.calendar.habitOverviewNumbers
 import com.example.a2desktop.data.DesktopStore
 import com.example.a2desktop.theme.A2Theme
@@ -65,13 +64,35 @@ class PhoneYearNeonTest {
         )
     }
 
-    @Test fun thePhonesSquaresAreTooNarrowForLinesAndGetOnlyTheFaintWash() {
-        // The phone's page 0.7: an 18 dp date column and 13 one-dp lines, twelve equal month columns — on a 360 dp phone, and on a 600 dp tablet or unfolded foldable.
-        fun areaWidth(screenDp: Float) = (screenDp - 18f - 13f) / 12f - 2f * YEAR_NEON_EDGE_DP
-        val middle = YearMiddle()
-        assertTrue(yearLineOffsets(areaWidth(360f), middle).isEmpty(), "no lines on a phone: two bars either side of a digit would only look like a pause button")
-        assertTrue(middle.tint > 0f, "but the faint wash of colour is there")
-        assertEquals(listOf(5f, 10.5f), yearLineOffsets(areaWidth(600f), middle), "a wider screen has room for them")
+    @Test fun thePhonesNarrowSquaresAreFilledAllTheWayAndHalfAndHalfWithTwoHabits() {
+        // A square about as big as the phone's (27 x 22 dp) on a dark page, with one habit and with two.
+        val red = Color(0xFFEB5757)
+        val blue = Color(0xFF6EC6F5)
+        val scene = ImageComposeScene(width = 200, height = 100, density = Density(2f)) {
+            A2Theme {
+                Row(Modifier.fillMaxSize().background(Color(0xFF0B0B10)), verticalAlignment = Alignment.CenterVertically) {
+                    YearNeonSquare(listOf(YearBand(blue)), Modifier.size(27.dp, 22.dp))
+                    Box(Modifier.width(20.dp))
+                    YearNeonSquare(listOf(YearBand(red), YearBand(blue)), Modifier.size(27.dp, 22.dp))
+                }
+            }
+        }
+        val shot = try {
+            var time = 0L
+            repeat(4) { time += 50_000_000; scene.render(time) }
+            Bitmap.makeFromImage(scene.render(time + 1_000_000))
+        } finally {
+            scene.close()
+        }
+        val y = 50
+        fun rgb(x: Int) = shot.getColor(x, y) and 0xFFFFFF
+        fun isBlue(x: Int) = hsb(rgb(x)).let { it[0] in 0.5f..0.65f && it[1] > 0.4f && it[2] > 0.45f }
+        fun isRed(x: Int) = hsb(rgb(x)).let { (it[0] < 0.05f || it[0] > 0.95f) && it[1] > 0.4f && it[2] > 0.45f }
+        // The first square is 54 px wide from 0: blue right across.
+        for (x in 9..45 step 3) assertTrue(isBlue(x), "one habit fills its square: x = $x")
+        // The second starts at 54 + 40 = 94: red on the left half, blue on the right.
+        for (x in 103..112 step 3) assertTrue(isRed(x), "the left half is the first habit's: x = $x")
+        for (x in 130..139 step 3) assertTrue(isBlue(x), "the right half is the second's: x = $x")
     }
 
     /** The phone's table, as AnnualTableScreen lays it out (18 dp date column, white 1 dp lines, 32 equal rows), with the phone's own squares. */

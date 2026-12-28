@@ -51,9 +51,10 @@ class MonthScrollUiTest {
         var time = 0L
     }
 
-    private fun rig(height: Int = 900): Rig {
-        val store = DesktopStore(today)
-        store.applySnapshot(LinkSnapshot(generatedAtMillis = 1, todayEpochDay = today.toEpochDay(), deviceName = "Phone"))
+    /** [day] is the day the app takes for today: the grid opens on its month. */
+    private fun rig(height: Int = 900, day: LocalDate = today): Rig {
+        val store = DesktopStore(day)
+        store.applySnapshot(LinkSnapshot(generatedAtMillis = 1, todayEpochDay = day.toEpochDay(), deviceName = "Phone"))
         val dir = Files.createTempDirectory("a2-month-scroll").toFile()
         val link = LinkController(store, LinkStorage(dir), NoPhone(), CoroutineScope(Job()), Dispatchers.Unconfined)
         val dev = DevMode()
@@ -116,6 +117,30 @@ class MonthScrollUiTest {
         return false
     }
 
+    // The month wheel (PC1.18), a card that came up under the Supplements while the grid scrolled and folded them down to make room, was taken off on 2026-12-09.
+    @Test fun scrollingTheMonthsBringsNoCardUpAndFoldsNothing() {
+        val before = System.getProperty("a2desktop.cards")
+        System.setProperty("a2desktop.cards", "minimised") // cards that fold, with an arrow
+        try {
+            val r = rig(height = 1000)
+            try {
+                r.click(assertNotNull(r.where("1.8.12"), "the Supplements arrow").center)
+                assertNotNull(r.where("1.8.1"), "the Supplements list is open")
+                val supplements = assertNotNull(r.where("1.8"))
+                val skin = assertNotNull(r.where("1.5"))
+                r.wheel(assertNotNull(r.where("1.2.1")).center, 3f)
+                assertEquals(null, r.where("1.18"), "no month wheel comes up")
+                assertNotNull(r.where("1.8.1"), "the Supplements stay open")
+                assertEquals(supplements, r.where("1.8"), "as they were")
+                assertEquals(skin, r.where("1.5"), "and the Skin care has not moved")
+            } finally {
+                r.scene.close()
+            }
+        } finally {
+            if (before == null) System.clearProperty("a2desktop.cards") else System.setProperty("a2desktop.cards", before)
+        }
+    }
+
     // ---- the grid's geometry: six rows with 6 dp between them fill its height, seven columns its width ----
 
     private val gap = 6f
@@ -143,11 +168,13 @@ class MonthScrollUiTest {
     /** Whether the neon line passes through (x, y): one of the pixels within two either side of y is the line's white. */
     private fun Bitmap.lineAt(x: Float, y: Float): Boolean = (-2..2).any { d -> isLinePixel(getColor(x.toInt(), (y + d).toInt())) }
 
-    // Measured with the old 64 dp top bar; the bar was slimmed to 46 dp on 2026-11-26, so everything under it is this much higher.
-    private val dy = com.example.a2desktop.ui.NAV_BAR_DP - 64f
-    private val todayButton = Offset(752f, 117f + dy)
-    private val previousArrow = Offset(685f, 119f + dy)
-    private val nextArrow = Offset(820f, 119f + dy)
+    /** The line at [y], or — where it parts round a month's name (2026-12-13) — its two halves, over and under the name's box. */
+    private fun Bitmap.lineOrBoxAt(x: Float, y: Float): Boolean {
+        val half = com.example.a2desktop.ui.MONTH_LABEL_HALF_DP.toFloat()
+        return lineAt(x, y) || (lineAt(x, y - half) && lineAt(x, y + half))
+    }
+
+    private fun Rig.pressToday() = click(where("1.1.4")!!.center) // the date in the page header goes to today
 
     // ---- at rest ----
 
@@ -241,7 +268,7 @@ class MonthScrollUiTest {
             val far = r.settle().toBitmap()
             assertTrue(rest.differs(far, header), "the month in the title has moved on with the scroll")
             assertTrue(rest.differs(far, grid), "and the weeks have moved a long way")
-            r.click(todayButton)
+            r.pressToday()
             r.pointerAway()
             val again = r.settle().toBitmap()
             assertFalse(rest.differs(again, grid), "Today brings the grid back to November 2026 exactly as it was")
@@ -250,7 +277,7 @@ class MonthScrollUiTest {
             r.scene.close()
         }
     }
-    @Test fun theNeonLineIsAThinWhiteRimWithASoftHazeThatFadesAwayEvenlyOnBothSidesLikeTheGlowRoundTheBoxes() {
+    @Test fun theNeonLineIsThePhonesThinWhiteRimWithASoftHazeThatFadesAwayEvenlyOnBothSides() {
         val r = rig()
         try {
             val grid = r.where("1.2.1")!!
@@ -267,13 +294,12 @@ class MonthScrollUiTest {
             val bottom = rows.last { blueOf(it) == brightest }
             assertTrue(brightest in 100..200, "the rim is at half brightness (its blue channel tops out at $brightest of 255, not full)")
             assertTrue(rows.count { isLinePixel(bitmap.getColor(x, it)) } in 1..3, "the bright rim is a pixel or two across")
-            // Away from the rim the light only ever gets fainter, a little at a time (no steps like the old stacked strokes), and the same on both sides.
+            // Away from the rim the light only ever gets fainter, and it is gone within a few pixels, on both sides: the phone's stack of strokes (NeonDivider.kt), 7 dp across at its widest.
             val above = (top downTo rows.first).map { blueOf(it) }
             val below = (bottom..rows.last).map { blueOf(it) }
             for ((name, side) in listOf("above" to above, "below" to below)) {
                 side.zipWithNext().forEach { (near, far) -> assertTrue(far <= near, "the haze never brightens away from the line ($name: $side)") }
-                side.zipWithNext().drop(1).forEach { (near, far) -> assertTrue(near - far <= 30, "the haze falls away smoothly, no step bigger than 30 ($name: $side)") }
-                assertTrue(side.count { it >= 30 } in 4..9, "and it spreads a few pixels (blue 30 or more on ${side.count { it >= 30 }} rows $name)")
+                assertTrue(side.drop(1).count { it >= 25 } in 1..3, "a soft haze beside the rim (blue 25 or more on ${side.drop(1).count { it >= 25 }} rows $name: $side)")
                 assertTrue(side.last() < 20, "to next to nothing before the next row's cells ($name: ${side.last()})")
             }
         } finally {
@@ -285,20 +311,19 @@ class MonthScrollUiTest {
         val r = rig()
         try {
             val grid = r.where("1.2.1")!!
-            // The strip between the top bar and the title is empty at rest; a line drawn outside the grid (a month that begins in a row half scrolled out of view) would cross it.
-            val strip = Rect(grid.left, 68f + dy, grid.right, 86f + dy)
-            fun clean(bitmap: Bitmap, where: String) {
-                for (y in strip.top.toInt() until strip.bottom.toInt()) for (x in strip.left.toInt() until strip.right.toInt()) {
-                    val c = bitmap.getColor(x, y)
-                    assertTrue(minOf((c shr 16) and 0xFF, (c shr 8) and 0xFF, c and 0xFF) < 120, "$where: a bright pixel at ($x, $y) above the grid: the neon line has left it")
-                }
-            }
+            val header = r.where("1.1")!!
+            // Between the heading and the little room kept above the grid for a month's name (the weekday names) nothing ever changes: a line drawn outside the grid, in a row half scrolled out of view, would.
+            // (The heading's white glow reaches a little below its box, and its date turns to the month's name as other months are scrolled to: start under that.)
+            val strip = Rect(grid.left, header.bottom + 18f, grid.right, grid.top - com.example.a2desktop.ui.MONTH_LABEL_HALF_DP - gap)
+            assertTrue(strip.height >= 3f, "there is something above the grid to look at: $strip")
             r.pointerAway()
-            clean(r.settle().toBitmap(), "at rest")
+            val rest = r.settle().toBitmap()
             listOf(2f, 3f, 5f, 4f, 6f, 9f, 7f, 11f, 13f, 17f, 23f, 31f).forEach { notches ->
                 r.wheel(grid.center, notches)
                 r.pointerAway()
-                clean(r.settle().toBitmap(), "after $notches more notches")
+                val now = r.settle().toBitmap()
+                val spot = (strip.top.toInt() until strip.bottom.toInt()).flatMap { y -> (strip.left.toInt() until strip.right.toInt()).map { x -> x to y } }.firstOrNull { (x, y) -> now.getColor(x, y) != rest.getColor(x, y) }
+                assertEquals(null, spot, "after $notches more notches: something was drawn above the grid (grid top ${grid.top}, strip $strip)")
             }
         } finally {
             r.scene.close()
@@ -319,7 +344,7 @@ class MonthScrollUiTest {
             r.pointerAway()
             val bottom = r.settle().toBitmap()
             assertTrue(top.differs(bottom, grid), "then all the way to the other end")
-            r.click(todayButton)
+            r.pressToday()
             r.pointerAway()
             assertFalse(rest.differs(r.settle().toBitmap(), grid), "and Today still brings it home")
         } finally {
@@ -327,42 +352,33 @@ class MonthScrollUiTest {
         }
     }
 
-    // ---- the arrows ----
+    // ---- other months (the arrows went on 2026-12-13: these open the app with a day of that month as today) ----
 
-    @Test fun theArrowsMoveByAMonthAndTheGridRestsOnItsFirstWeek() {
-        val r = rig()
+    @Test fun aMonthThatBeginsOnATuesdayHasItsLineAboveItsDaysAndUnderTheLastOfTheMonthBefore() {
+        val r = rig(day = LocalDate.of(2026, 12, 15))
         try {
             val grid = r.where("1.2.1")!!
-            val header = r.where("1.1")!!
-            r.pointerAway()
-            val november = r.settle().toBitmap()
-            r.click(nextArrow)
             r.pointerAway()
             val december = r.settle().toBitmap()
-            assertTrue(november.differs(december, header), "the title says December now")
             // December 2026 rests with Mon 30 Nov at the top: the 1st is a Tuesday (column 1), so the line runs along the top of the first row over columns 1..6 (just above the grid)
             // and along the bottom of it under the Monday.
             val above = grid.top - gap / 2f
-            (1..6).forEach { assertTrue(december.lineAt(grid.colX(it), above), "the top of December's days, column $it") }
-            assertTrue(december.lineAt(grid.colX(0), grid.gapBelow(0)), "and under Mon 30 Nov, the last of November")
-            r.click(previousArrow)
-            r.pointerAway()
-            assertFalse(november.differs(r.settle().toBitmap(), grid), "back to November: the grid is exactly as it was")
-            r.shot("month_scroll_back_to_november")
+            (1..6).forEach { assertTrue(december.lineOrBoxAt(grid.colX(it), above), "the top of December's days, column $it") }
+            assertTrue(december.lineOrBoxAt(grid.colX(0), grid.gapBelow(0)), "and under Mon 30 Nov, the last of November")
+            r.shot("month_scroll_december")
         } finally {
             r.scene.close()
         }
     }
 
     @Test fun aMonthThatBeginsOnAMondayHasTheLineStraightAcrossTheTopOfItsFirstRow() {
-        val r = rig()
+        val r = rig(day = LocalDate.of(2027, 2, 15)) // 1 February 2027 is a Monday
         try {
             val grid = r.where("1.2.1")!!
-            repeat(3) { r.click(nextArrow) } // November, December, January, February 2027: 1 February is a Monday
             r.pointerAway()
             val february = r.settle().toBitmap()
             val above = grid.top - gap / 2f
-            (0..6).forEach { assertTrue(february.lineAt(grid.colX(it), above), "straight across the top of the first row, column $it") }
+            (0..6).forEach { assertTrue(february.lineOrBoxAt(grid.colX(it), above), "straight across the top of the first row, column $it") }
             (0..6).forEach { assertFalse(february.lineAt(grid.colX(it), grid.gapBelow(0)), "and nothing under the first row, column $it: the whole row is February") }
         } finally {
             r.scene.close()
@@ -394,20 +410,17 @@ class MonthScrollUiTest {
         }
     }
 
-    @Test fun aDayInAMonthScrolledToCanBePickedAndTheSelectedDayCardFollows() {
-        // A taller window: the Journal (1.4) sits under the Vitality card, which has grown (tally, trend, coach line, More information), so it starts lower down the page than it did.
+    @Test fun aDayInWeeksScrolledToCanBePickedAndTheDateInThePageHeaderFollows() {
         val r = rig(height = 1300)
         try {
             val grid = r.where("1.2.1")!!
-            val tasks = r.where("1.4")!!
+            val date = Regex("""(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) \d{1,2}(st|nd|rd|th) [A-Z][a-z]+\(\d{1,2}\)  202\d""") // the page header's (PC1.1.4)
+            assertTrue(r.scene.texts().any { date.matches(it) && it.startsWith("Wednesday 11th") }, "to begin with the header says today")
+            r.wheel(grid.center, 30f)
+            r.click(Offset(grid.colX(1), grid.top + 2 * (grid.rowHeight() + gap) + grid.rowHeight() / 2f))
             r.pointerAway()
-            val before = r.settle().toBitmap()
-            r.click(nextArrow)
-            // December: row 2 is Mon 14 Dec to Sun 20 Dec; Tuesday 15 Dec is column 1.
-            val rowTop = grid.top + 2 * (grid.rowHeight() + gap)
-            r.click(Offset(grid.colX(1), rowTop + grid.rowHeight() / 2f))
-            r.pointerAway()
-            assertTrue(before.differs(r.settle().toBitmap(), tasks), "the Selected day card (PC1.4) now shows Tuesday 15 December")
+            r.settle()
+            assertTrue(r.scene.texts().any { date.matches(it) && it.startsWith("Tuesday ") }, "the header names the day picked in the scrolled weeks, a Tuesday: ${r.scene.texts().filter { date.matches(it) }}")
         } finally {
             r.scene.close()
         }

@@ -34,6 +34,8 @@ import com.example.a2.ui.vitality.VitalityHabitsDialog
 import com.example.a2.ui.vitality.VitalityPointsDialog
 import com.example.a2.ui.vitality.VitalityView
 import com.example.a2.vitality.BonusThing
+import com.example.a2.vitality.CountAgain
+import com.example.a2.vitality.CountRow
 import com.example.a2.vitality.DayVitality
 import com.example.a2.vitality.DoseOutcome
 import com.example.a2.vitality.LowItem
@@ -87,8 +89,8 @@ class PhoneVitalityContentTest {
     )
     private val low = listOf(
         LowSection(
-            LowKind.VITAMINS, "💊", "Vitamins & supplements", "62% of doses taken",
-            listOf(LowItem("Zinc", "taken 9 of 30 days (30%)", "Helps your immune system, wound and skin healing, and taste and smell — low intake can mean more colds and slower healing.")),
+            LowKind.VITAMINS, "💊", "Vitamins & supplements", "31 of 50 points a day",
+            listOf(LowItem("Zinc", "taken 9 of 30 days","Helps your immune system, wound and skin healing, and taste and smell — low intake can mean more colds and slower healing.")),
         ),
     )
 
@@ -129,6 +131,7 @@ class PhoneVitalityContentTest {
         days: List<DayVitality>, needs: List<Need>? = this.needs, low: List<LowSection>? = this.low, collapsed: Boolean = false, selected: LocalDate = today, withMore: Boolean = false, startOpen: Boolean = false, level: VitalityLevel? = null,
         // The score is read over a stretch (2026-11-30): the whole record (null = just the days), the stretch chosen.
         record: List<DayVitality>? = null, period: VitalityPeriod = VitalityPeriod.DEFAULT,
+        counts: List<CountRow> = emptyList(),
     ): Rig {
         lateinit var rig: Rig
         val scene = ImageComposeScene(width = 360, height = 1900, density = Density(1f)) {
@@ -150,7 +153,7 @@ class PhoneVitalityContentTest {
                                 more = more, moreOpen = open, onToggleMore = { open = !open },
                                 onPoints = { name, v -> rig.pointsSet += name to v }, onUsualPoints = { rig.usual++ },
                                 bonus = bonus, onBonusTick = { rig.bonusTicked += it }, onBonusManage = { rig.manage++ },
-                                record = record, period = period, onPeriod = { rig.periods += it },
+                                record = record, period = period, onPeriod = { rig.periods += it }, counts = counts,
                             )
                         }
                         }
@@ -162,14 +165,14 @@ class PhoneVitalityContentTest {
         return rig.also { it.frames() }
     }
 
-    @Test fun theFourScoreTilesSitSideBySideAndFitTheCardsWidth() {
+    @Test fun theFourScoreLinesSitOneUnderTheOtherAndFitTheCardsWidth() {
         val r = card(sixty(score = { i -> when (i % 4) { 0 -> 95; 1 -> 80; 2 -> 55; else -> 20 } }))
         try {
-            val tiles = r.at("0.33.31")
-            assertTrue(tiles.width <= 304.5f, "the tiles are no wider than the card's 304 dp: ${tiles.width}")
-            assertTrue(tiles.width > 250f, "and nearly fill it: ${tiles.width}")
+            val lines = r.at("0.33.31")
+            assertTrue(lines.width <= 304.5f, "the lines are no wider than the card's 304 dp: ${lines.width}")
+            assertTrue(lines.width > 250f, "and nearly fill it: ${lines.width}")
             val each = (1..4).map { r.at("0.33.31.$it") }
-            assertTrue(each.zipWithNext().all { (a, b) -> a.right <= b.left + 0.5f && kotlin.math.abs(a.top - b.top) < 0.5f }, "four tiles in a row, in order: today, 3 days, 7 days, the longer stretch")
+            assertTrue(each.zipWithNext().all { (a, b) -> a.bottom <= b.top + 0.5f }, "one under the other, in order: today, 3 days, 7 days, the longer stretch")
             r.shot("phone_vitality_card")
         } finally {
             r.scene.close()
@@ -211,6 +214,23 @@ class PhoneVitalityContentTest {
         } finally {
             r.scene.close()
         }
+    }
+
+    @Test fun theCountsBoxIsUnderTheTitleWithEveryLineFittingThePhone() {
+        val counted = listOf(
+            CountRow("☁️", "Clear", streakDays = 3, total = 42, totalDays = 92),
+            CountRow("🍵", "Tea", daysSince = 3, again = CountAgain(41), lastDate = today.minusDays(3), nextDate = today.plusDays(41), limit = 4),
+            CountRow("🍰", "Cake", daysSince = 81, again = CountAgain(0, 1), lastDate = today.minusDays(81), nextDate = today, limit = 1),
+            CountRow("🏋️", "Gym", daysSince = 151, lastDate = today.minusDays(151)),
+            CountRow("🎲", "Dice", again = CountAgain(69), nextDate = today.plusDays(69), limit = 2),
+        )
+        val rig = card(sixty({ 80 }), counts = counted)
+        rig.shot("phone-vitality-counts")
+        val box = rig.at("0.33.37")
+        assertTrue(box.width > 300f, "the box is as wide as the card: $box")
+        assertTrue(box.height in 150f..270f, "a heading and five rows: $box")
+        assertTrue(box.bottom <= rig.at("0.33.6").top, "$box above ${rig.at("0.33.6")}")
+        assertTrue("0.33.37" !in card(sixty({ 80 }), counts = counted, collapsed = true).bounds, "folded down, no box")
     }
 
     @Test fun foldedDownTheCardIsJustItsTitleRow() {
@@ -424,6 +444,17 @@ class PhoneVitalityContentTest {
         return n
     }
 
+    /** Pixels in [box] that differ by more than 3 shades: a shade or two comes and goes with what else is drawn on the card (the score's lines, 2026-12-14), and can't be seen. */
+    private fun visiblyDiffering(a: Bitmap, b: Bitmap, box: Rect): Int {
+        var n = 0
+        for (y in box.top.toInt() until box.bottom.toInt()) for (x in box.left.toInt() until box.right.toInt()) {
+            val ca = a.getColor(x, y)
+            val cb = b.getColor(x, y)
+            if (listOf(16, 8, 0).any { kotlin.math.abs((ca shr it and 0xFF) - (cb shr it and 0xFF)) > 3 }) n++
+        }
+        return n
+    }
+
     @Test fun aTickThatLiftsTheScoreMakesTheCompanionCheerForAMomentAndThenItIsStillAgain() {
         val moving = cheerRig(fortnightWith(5))
         val control = cheerRig(fortnightWith(10))
@@ -435,7 +466,7 @@ class PhoneVitalityContentTest {
             assertTrue(differing(moving.rig.frames(1), control.rig.frames(1), box) > 150, "the cheer is on the companion while it lasts")
             moving.rig.frames(30)
             control.rig.frames(30)
-            assertEquals(0, differing(moving.rig.frames(1), control.rig.frames(1), box), "and when it is over it is exactly as the one that never cheered")
+            assertEquals(0, visiblyDiffering(moving.rig.frames(1), control.rig.frames(1), box), "and when it is over it looks exactly like the one that never cheered")
         } finally {
             moving.rig.scene.close()
             control.rig.scene.close()
@@ -467,20 +498,25 @@ class PhoneVitalityContentTest {
         }
     }
 
-    @Test fun theTrendTheCoachLineAndTheGoodHabitsLineAreOnTheCardWhenThereIsSomethingToSay() {
-        val days = (13 downTo 0).map { back ->
+    @Test fun theTrendAndWhatHeFeelsAreOnTheCardAndTheOldCoachAndHabitLinesAreGone() {
+        fun fortnight(todaysHabits: List<String>) = (13 downTo 0).map { back ->
             val date = today.minusDays(back.toLong())
             val outcomes = if (back == 0) listOf(DoseOutcome("Zinc", DoseState.PLANNED), DoseOutcome("D3", DoseState.TAKEN)) else if (back < 7) doses(9, 1) else doses(5, 5)
-            dayVitality(date, today, outcomes, emptyList(), false, dosePoints = if (back == 0) mapOf("Zinc" to 4, "D3" to 5) else emptyMap(), goodHabits = if (back == 1) listOf("📖 Reading") else emptyList(), habitPoints = mapOf("📖 Reading" to 5))
+            dayVitality(date, today, outcomes, emptyList(), false, dosePoints = if (back == 0) mapOf("Zinc" to 4, "D3" to 5) else emptyMap(), goodHabits = if (back == 0) todaysHabits else emptyList(), habitPoints = mapOf("📖 Reading" to 5))
         }
-        val r = card(days)
+        val r = card(fortnight(listOf("📖 Reading")))
+        val quiet = card(fortnight(emptyList()))
         try {
             assertNotNull(r.bounds["0.33.18"], "the trend: this week against the last")
-            assertNotNull(r.bounds["0.33.19"], "the coach line: what would help most now")
-            assertNotNull(r.bounds["0.33.20"], "and the good habits this week")
-            r.shot("phone_vitality_trend_coach")
+            assertNotNull(r.bounds["0.33.6"], "the word that comes forward")
+            assertNotNull(r.bounds["0.33.36"], "and what it is from")
+            assertNotNull(quiet.bounds["0.33.6"], "a day with nothing recorded still has the word of his mood")
+            assertTrue(quiet.bounds["0.33.36"] == null, "from nothing in particular")
+            listOf("0.33.19", "0.33.20").forEach { assertTrue(r.bounds[it] == null, "$it (the coach and the week's habits lines) is retired") }
+            r.shot("phone_vitality_trend_feelings")
         } finally {
             r.scene.close()
+            quiet.scene.close()
         }
     }
 
@@ -489,27 +525,27 @@ class PhoneVitalityContentTest {
     /** [n] days ending today, every one scoring [score] of 100. */
     private fun days(n: Int, score: Int = 100): List<DayVitality> = (0 until n).map { i -> dayVitality(today.minusDays((n - 1 - i).toLong()), today, doses(score, 100 - score), emptyList(), false) }
 
-    private fun hsb(argb: Int): FloatArray = java.awt.Color.RGBtoHSB((argb shr 16) and 0xFF, (argb shr 8) and 0xFF, argb and 0xFF, null)
-
-    /** How much colour there is in [r]: saturation times brightness added up over its pixels — an emoji drawn fainter has less. */
-    private fun Bitmap.colourIn(r: Rect): Double {
-        var sum = 0.0
-        for (x in r.left.toInt() until r.right.toInt()) for (y in r.top.toInt() until r.bottom.toInt()) {
-            val v = hsb(getColor(x, y))
-            sum += v[1] * v[2]
-        }
-        return sum
-    }
-
-    @Test fun theTilesAndTheMoodAreInTheSummaryAndTheFullCardButTheWhereThePointsGoListIsInTheFullCardOnly() {
+    @Test fun theTilesAreInTheSummaryAndTheFullCardButTheWhereThePointsGoListIsInTheFullCardOnly() {
         val days = sixty(score = { 80 })
         fun groups(level: VitalityLevel): Map<String, Boolean> {
             val r = card(days, level = level)
-            try { return listOf("0.33.31", "0.33.25", "0.33.26", "0.33.27").associateWith { r.bounds[it] != null } } finally { r.scene.close() }
+            try { return listOf("0.33.31", "0.33.27").associateWith { r.bounds[it] != null } } finally { r.scene.close() }
         }
         assertTrue(groups(VitalityLevel.ONE_ROW).values.none { it }, "folded to one row there is only the title line")
-        assertTrue(groups(VitalityLevel.SUMMARY).filterKeys { it != "0.33.27" }.values.all { it } && groups(VitalityLevel.SUMMARY)["0.33.27"] == false, "the summary: the tiles and the mood, not the lists")
+        assertTrue(groups(VitalityLevel.SUMMARY)["0.33.31"] == true && groups(VitalityLevel.SUMMARY)["0.33.27"] == false, "the summary: the tiles, not the lists")
         assertTrue(groups(VitalityLevel.FULL).values.all { it }, "everything in the full card")
+    }
+
+    @Test fun theRowOfMoodsOnTheLastDaysAndTheLadderOfMoodsAreGoneFromEverySize() {
+        val days = sixty(score = { 80 })
+        VitalityLevel.entries.forEach { level ->
+            val r = card(days, level = level)
+            try {
+                listOf("0.33.25", "0.33.26").forEach { assertTrue(r.bounds[it] == null, "$it (how he's been / where he can go) is retired and is not drawn in $level") }
+            } finally {
+                r.scene.close()
+            }
+        }
     }
 
     @Test fun theTilesAreReadOutOfWhatEachStretchCouldHaveGivenAndTheFourthGoesThroughTheLongerOnes() {
@@ -530,36 +566,6 @@ class PhoneVitalityContentTest {
         val r = card(sixty(score = { null }))
         try {
             (1..4).forEach { assertNotNull(r.bounds["0.33.31.$it"], "tile $it is on the card (it says there is no record)") }
-        } finally {
-            r.scene.close()
-        }
-    }
-
-    @Test fun theTrailGrowsFainterTheFurtherBackADayIsAndTodayIsTheStrongest() {
-        val r = card(sixty(score = { 96 })) // the same face on every day, so only the fading differs
-        try {
-            val bmp = r.frames(2)
-            val trail = r.at("0.33.25")
-            val w = trail.width / 7f
-            val ink = (0 until 7).map { i -> bmp.colourIn(Rect(trail.left + i * w, trail.top, trail.left + (i + 1) * w, trail.top + 30f)) }
-            assertTrue(ink.zipWithNext().all { (a, b) -> a < b }, "each day is a little more visible than the one before it: $ink")
-            assertTrue(ink.first() > 5.0, "but the oldest can still be seen: $ink")
-            assertTrue(trail.width <= 304.5f && r.at("0.33.26").width <= 304.5f, "the trail and the ladder fit the card's 304 dp")
-        } finally {
-            r.scene.close()
-        }
-    }
-
-    @Test fun hisOwnRungOfTheLadderIsRingedAndTheOthersAreNot() {
-        val r = card(sixty(score = { 60 })) // an average of 60: the fourth rung from the worst (Steady)
-        try {
-            val bmp = r.frames(2)
-            val ladder = r.at("0.33.26")
-            val w = ladder.width / 6f
-            fun ringAt(rung: Int): Float = (0..2).maxOf { dy -> hsb(bmp.getColor((ladder.left + (rung + 0.5f) * w).toInt(), ladder.top.toInt() + dy)).let { it[1] * it[2] } }
-            val own = ringAt(3)
-            assertTrue(own > 0.2f, "the ring is drawn round the rung of the mood he is in: $own")
-            listOf(0, 1, 2, 4, 5).forEach { assertTrue(ringAt(it) < own / 2f, "rung $it has no ring: ${ringAt(it)} against $own") }
         } finally {
             r.scene.close()
         }

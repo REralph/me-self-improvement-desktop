@@ -1,4 +1,4 @@
-# Sums up Mimi's activity log (and crash log) into a short report: how often the app ran and whether it closed properly, errors, freezes, whether
+# Sums up ME's activity log (and crash log) into a short report: how often the app ran and whether it closed properly, errors, freezes, whether
 # the phone link kept answering, which pages and features get used, and the health of the saved data. Read it to see what could be improved.
 #
 #   scripts\log-report.ps1              the last 7 days
@@ -46,14 +46,14 @@ function Parse-Activity([string]$path) {
     return $records
 }
 
-"Mimi log report - the last $Days day(s), up to $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
+"ME log report - the last $Days day(s), up to $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
 "Data folder: $Dir"
 
 $all = Parse-Activity $activityFile
 $recs = @($all | Where-Object { $_.Time -ge $since })
 if (-not (Test-Path $activityFile)) {
     ''
-    'No activity log yet (this version of Mimi has not been run, or the demo was used). Nothing to report.'
+    'No activity log yet (this version of ME has not been run, or the demo was used). Nothing to report.'
 }
 elseif ($recs.Count -eq 0) {
     ''
@@ -72,10 +72,10 @@ else {
     $unclean = @($recs | Where-Object { $_.Kind -eq 'lifecycle' -and $_.Detail -like 'previous run did not exit cleanly*' })
     "Starts: $($starts.Count)   closed properly: $($clean.Count)   closed after a crash: $($crashExits.Count)   found NOT closed properly at the next start: $($unclean.Count)"
     foreach ($u in $unclean) { "  ! the app was last seen alive at $($u.Fields['last_alive']) and then ended without closing (crash, freeze that was killed, or the PC switched off)" }
-    # (2026-11-30) The exit guard: Mimi was still running 3 s after it said it was closing (Windows shutting down while the window was stuck), so it was ended on purpose.
+    # (2026-11-30) The exit guard: ME was still running 3 s after it said it was closing (Windows shutting down while the window was stuck), so it was ended on purpose.
     $forced = @($recs | Where-Object { $_.Kind -eq 'exit' -and $_.Detail -like 'still running after the shutdown hooks*' })
     if ($forced.Count -gt 0) {
-        "  ! $($forced.Count) exit(s) had to be forced: Mimi was still running 3 s after it said it was closing"
+        "  ! $($forced.Count) exit(s) had to be forced: ME was still running 3 s after it said it was closing"
         $forced | ForEach-Object { "    $($_.Time.ToString('MM-dd HH:mm:ss'))  waiting on: $((@($_.Stack) | Select-Object -First 3) -join '  //  ')" }
     }
     $uptimes = @($clean | ForEach-Object { [int]$_.Fields['uptime_s'] })
@@ -83,6 +83,13 @@ else {
         $avg = [math]::Round(($uptimes | Measure-Object -Average).Average / 60, 1)
         $max = [math]::Round(($uptimes | Measure-Object -Maximum).Maximum / 60, 1)
         "Time open per run: about $avg min on average, longest $max min"
+    }
+    # (2026-12-08) How long each start took, from the program starting to its window being drawn (the pause the user sees).
+    $readyMs = @($recs | Where-Object { $_.Kind -eq 'ready' -and $_.Fields['after_ms'] -match '^\d+$' } | ForEach-Object { [int]$_.Fields['after_ms'] } | Sort-Object)
+    if ($readyMs.Count -gt 0) {
+        $middle = [math]::Round($readyMs[[int][math]::Floor($readyMs.Count / 2)] / 1000, 1)
+        $slowest = [math]::Round($readyMs[$readyMs.Count - 1] / 1000, 1)
+        "Start to window on screen: typically $middle s, slowest $slowest s ($($readyMs.Count) starts)"
     }
 
     # ---- errors ----
@@ -129,7 +136,7 @@ else {
     if ($away.Count -gt 0) { "Longest time away before it answered again: $(($away | Measure-Object -Maximum).Maximum) min" }
     $reasons = $unreach | ForEach-Object { ($_.Detail -replace '^phone unreachable:\s*', '') }
     if ($reasons) { 'Reasons it gave:'; $reasons | Group-Object | Sort-Object Count -Descending | Select-Object -First 5 | ForEach-Object { "  $($_.Count) x $($_.Name)" } }
-    # Why it could not be reached, from how the attempt failed (2026-11-27): "timed out" = asleep / off the Wi-Fi, "refused" = awake but Mimi's link is not running, "no route" = a VPN or no network.
+    # Why it could not be reached, from how the attempt failed (2026-11-27): "timed out" = asleep / off the Wi-Fi, "refused" = awake but ME's link is not running, "no route" = a VPN or no network.
     $kinds = @($unreach | ForEach-Object { if ($_.Detail -match '\[(timed out|refused|no route|blocked on this PC|network error)\]') { $Matches[1] } else { 'not recorded (older log lines)' } })
     if ($kinds.Count -gt 0) { 'By kind (timed out = asleep or off the Wi-Fi; refused = awake but its link is off; no route = no network; blocked on this PC = a VPN kill switch or firewall):'; $kinds | Group-Object | Sort-Object Count -Descending | ForEach-Object { "  $($_.Count) x $($_.Name)" } }
     # The phone telling the PC "I'm here", and the PC looking again at once (HelloListener / LinkController.nudge).
@@ -140,6 +147,20 @@ else {
     if ($listener.Count -gt 0) { $badListener = @($listener | Where-Object { $_.Detail -like '*could not start*' }); "Hello listener (the phone's I'm-here messages): started $($listener.Count - $badListener.Count) time(s), could not start $($badListener.Count) time(s)" }
     "The phone said it was here: $($hellos.Count) time(s)   (from a new address: $(@($hellos | Where-Object { $_.Fields['same_address'] -eq 'false' }).Count);  not followed up because the phone had gone again: $($notFollowed.Count))"
     if ($nudges.Count -gt 0) { "The PC looked at once ($($nudges.Count) time(s)), because:"; $nudges | ForEach-Object { $_.Fields['why'] } | Group-Object | Sort-Object Count -Descending | ForEach-Object { "  $($_.Count) x $($_.Name)" } }
+    # The phone pushing its data HERE (PushListener / LinkController.acceptPush, 2026-12-07): how the link keeps working while a VPN on this PC blocks the PC's own connections to the phone.
+    $pushListener = @($recs | Where-Object { $_.Kind -eq 'link' -and $_.Detail -like 'push listener*' })
+    if ($pushListener.Count -gt 0) { $badPush = @($pushListener | Where-Object { $_.Detail -like '*could not start*' }); "Push listener (the phone's pushes): started $($pushListener.Count - $badPush.Count) time(s), could not start $($badPush.Count) time(s)" }
+    $pushes = @($recs | Where-Object { $_.Kind -eq 'link' -and $_.Detail -eq 'phone pushed' })
+    if ($pushes.Count -gt 0) {
+        $gave = ($pushes | ForEach-Object { [int]$_.Fields['gave'] } | Measure-Object -Sum).Sum
+        $answered = ($pushes | ForEach-Object { [int]$_.Fields['answered'] } | Measure-Object -Sum).Sum
+        $refusedByPhone = ($pushes | ForEach-Object { [int]$_.Fields['refused'] } | Measure-Object -Sum).Sum
+        "The phone pushed its data here: $($pushes.Count) time(s), last $($pushes[-1].Time.ToString('MM-dd HH:mm')); it was handed $gave waiting change(s) and answered for $answered (refused $refusedByPhone)"
+    } else {
+        "The phone pushed its data here: 0 times$(if ($unreach.Count -gt 0) { ' (while the PC could not reach the phone itself: no push has carried the data or the waiting changes yet)' })"
+    }
+    $pushRejected = @($recs | Where-Object { $_.Kind -eq 'link' -and $_.Detail -eq 'push rejected' })
+    if ($pushRejected.Count -gt 0) { "Pushes turned away: $($pushRejected.Count), because:"; $pushRejected | ForEach-Object { $_.Fields['why'] } | Group-Object | Sort-Object Count -Descending | ForEach-Object { "  $($_.Count) x $($_.Name)" } }
     $waiting = @($recs | Where-Object { $_.Kind -eq 'sync' -and $_.Fields.ContainsKey('waiting') } | ForEach-Object { [int]$_.Fields['waiting'] })
     if ($waiting.Count -gt 0) { "Most changes waiting to reach the phone at once: $(($waiting | Measure-Object -Maximum).Maximum)" }
     $lastSync = ($recs | Where-Object { $_.Kind -eq 'sync' } | Select-Object -Last 1)

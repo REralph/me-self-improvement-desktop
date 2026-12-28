@@ -1,26 +1,22 @@
 package com.example.a2desktop.ui
 
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.asSkiaPath
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
-import org.jetbrains.skia.FilterBlurMode
-import org.jetbrains.skia.MaskFilter
-import org.jetbrains.skia.PaintMode
-import org.jetbrains.skia.PaintStrokeCap
-import org.jetbrains.skia.PaintStrokeJoin
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
-import org.jetbrains.skia.Paint as SkiaPaint
 
 // The Calendar's month grid scrolls: one long list of week rows (Monday to Sunday) from five years back to five years ahead, drawn lazily, so the mouse wheel moves
-// smoothly down through the months instead of a button flipping one month at a time. Where a month begins a neon line (a white neon, softly faded like the glow round the app's boxes) is drawn between its days and the days of the month
+// smoothly down through the months instead of a button flipping one month at a time. Where a month begins a white neon line (the phone's, see NeonDivider.kt) is drawn between its days and the days of the month
 // before — a staircase along the cell edges, since a week row usually holds the end of one month and the start of the next. The helpers here are plain functions of dates.
 
 /** How many years before this one the grid goes back, and how many years after it goes on. */
@@ -58,6 +54,22 @@ internal fun firstOfMonthColumn(monday: LocalDate): Int? = (0..6).firstOrNull { 
 /** Asks the grid to scroll to a month ([nonce] is new each time, so asking for the same month twice still scrolls). */
 internal data class MonthJump(val month: YearMonth, val nonce: Int)
 
+/** How many week rows are in view at once: any month, from its first week to its last. */
+internal const val GRID_VISIBLE_ROWS = 6
+
+/**
+ * Asks the grid to show [day]'s week (going to today does): it scrolls only when that week is not already in view, and then only as far as it takes to bring it in
+ * (to the top of the grid when it is above, to the bottom when it is below). [nonce] is new each time.
+ */
+internal data class DayReveal(val day: LocalDate, val nonce: Int)
+
+/** The row to put at the top of the grid to bring [row] into view when row [first] is at the top now, or null when [row] is in view already. */
+internal fun topRowToReveal(row: Int, first: Int): Int? = when {
+    row < first -> row
+    row > first + GRID_VISIBLE_ROWS - 1 -> row - (GRID_VISIBLE_ROWS - 1)
+    else -> null
+}
+
 /**
  * How much room, in dp, the cells next to the white month line give up on the side that faces it (2026-12-01: "keep a gap at the line between the months … make both boxes smaller"): the last days of a month and
  * the first days of the next are smaller by this much on the edge toward the line, so the line has air on both sides of it. (The user said "2 centimetres" each side, which can't be meant literally; this is about
@@ -86,53 +98,93 @@ internal fun monthLineEdges(date: LocalDate): MonthLineEdges {
     )
 }
 
+/** Half the height of the neon box that holds the month's name in the middle of its line, its room either side of the name, and the softness of its corners, in dp. */
+internal const val MONTH_LABEL_HALF_DP = 9
+private const val MONTH_LABEL_PAD_DP = 9
+private const val MONTH_LABEL_CORNER_DP = 4
+
+/** Where the box with the month's name sits on a month line: its [centre] across the grid, and whether that is on the upper run of the staircase ([onTop]) or the lower. */
+internal data class MonthLabelSpot(val centre: Float, val onTop: Boolean)
+
+/**
+ * The middle of a grid [width] wide — unless the staircase's step, at [xEdge] (the 1st is in [column]), would be inside the box ([half] its half width, [margin] the room it keeps from the step): then just beside the
+ * step, on the side nearer the middle.
+ */
+internal fun monthLabelSpot(column: Int, width: Float, xEdge: Float, half: Float, margin: Float): MonthLabelSpot {
+    val middle = width / 2f
+    if (column == 0) return MonthLabelSpot(middle, onTop = true)
+    val centre = when {
+        kotlin.math.abs(xEdge - middle) > half + margin -> middle
+        xEdge <= middle -> xEdge + half + margin
+        else -> xEdge - half - margin
+    }
+    return MonthLabelSpot(centre, onTop = centre > xEdge)
+}
+
 /**
  * Draws the soft white neon line for a month that begins in the week row at [top] (its y in the grid, [height] tall), between its cells and the cells of the month before:
  * if the 1st is a Monday, straight across the top of the row; otherwise along the top of the new month's cells to the right of the 1st, down the edge between the last day
- * of the old month and the 1st, and along the bottom of the old month's cells to its left. [gap] is the space between cells (the line runs down the middle of it).
+ * of the old month and the 1st, and along the bottom of the old month's cells to its left. [gap] is the space between cells (the line runs down the middle of it). Both ends
+ * go [reach] past the grid, to meet the upright lines either side of it, so the month line and the lines round the side sections are one piece (2026-12-08). It is the same
+ * line as those and as the phone's (see NeonDivider.kt): a thin bright rim with a soft haze (it was a blurred line of its own until then).
+ *
+ * With [name] (2026-12-13: "in the center of it, the month"), the line opens in the middle into a square of neon round the month's name in white: it splits, one half goes over the name and one under it, and they
+ * join again after it. [fill] is what the inside of the square is filled with, so the name reads over whatever is behind.
  */
-internal fun DrawScope.drawMonthLine(column: Int, top: Float, height: Float, gap: Float) {
+internal fun DrawScope.drawMonthLine(column: Int, top: Float, height: Float, gap: Float, reach: Float, name: TextLayoutResult? = null, fill: Color = Color.Transparent) {
     val cellWidth = (size.width - 6 * gap) / 7f
     val yTop = top - gap / 2f
     val yBottom = top + height + gap / 2f
     val xEdge = column * (cellWidth + gap) - gap / 2f
+    val left = -reach
+    val right = size.width + reach
+    val boxHalf = MONTH_LABEL_HALF_DP.dp.toPx()
+    val corner = MONTH_LABEL_CORNER_DP.dp.toPx()
+    val halfWidth = if (name == null) 0f else name.size.width / 2f + MONTH_LABEL_PAD_DP.dp.toPx()
+    val spot = if (name == null) null else monthLabelSpot(column, size.width, xEdge, halfWidth, corner)
+    val labelY = if (spot != null && !spot.onTop) yBottom else yTop
+    if (spot != null && fill.alpha > 0f) {
+        drawRoundRect(fill, Offset(spot.centre - halfWidth, labelY - boxHalf), Size(halfWidth * 2f, boxHalf * 2f), CornerRadius(corner))
+    }
     val path = Path().apply {
+        // One level run of the line from [from] to [to] (right to left or left to right), opened into the box when the name is on this run.
+        fun run(from: Float, to: Float, y: Float, hasBox: Boolean) {
+            if (!hasBox || spot == null) {
+                moveTo(from, y)
+                lineTo(to, y)
+                return
+            }
+            val x0 = spot.centre - halfWidth
+            val x1 = spot.centre + halfWidth
+            val rightToLeft = from > to
+            moveTo(from, y)
+            lineTo(if (rightToLeft) x1 else x0, y)
+            listOf(-boxHalf, boxHalf).forEach { side ->
+                moveTo(x0, y)
+                lineTo(x0, y + side - if (side > 0) corner else -corner)
+                quadraticTo(x0, y + side, x0 + corner, y + side)
+                lineTo(x1 - corner, y + side)
+                quadraticTo(x1, y + side, x1, y + side - if (side > 0) corner else -corner)
+                lineTo(x1, y)
+            }
+            moveTo(if (rightToLeft) x0 else x1, y)
+            lineTo(to, y)
+        }
         if (column == 0) {
-            moveTo(0f, yTop)
-            lineTo(size.width, yTop)
+            run(left, right, yTop, hasBox = true)
         } else {
-            moveTo(size.width, yTop)
-            lineTo(xEdge, yTop)
+            run(right, xEdge, yTop, hasBox = spot?.onTop == true)
+            moveTo(xEdge, yTop)
             lineTo(xEdge, yBottom)
-            lineTo(0f, yBottom)
+            run(xEdge, left, yBottom, hasBox = spot?.onTop == false)
         }
     }
-    // The same soft fade as the glow round the app's boxes (see whiteGlow in theme/Theme.kt), in the same snowy white: blurred strokes, wide and faint under narrow and bright, so the light falls away smoothly on
-    // both sides of a thin bright rim instead of in steps. They are drawn at full strength into one layer, and the layer is shown at NEON_LINE_STRENGTH (half) so the overlap doesn't add up.
-    val skiaPath = path.asSkiaPath()
-    val reach = 16.dp.toPx()
-    drawIntoCanvas { canvas ->
-        canvas.saveLayer(Rect(-reach, -reach, size.width + reach, size.height + reach), androidx.compose.ui.graphics.Paint().apply { alpha = NEON_LINE_STRENGTH })
-        // (stroke width, blur spread, strength) of each layer, dp: the haze, a soft middle, and the rim.
-        listOf(Triple(6.dp, 3.5.dp, 0.75f), Triple(2.6.dp, 1.4.dp, 0.9f), Triple(1.5.dp, 0.4.dp, 1f)).forEach { (width, spread, strength) ->
-            SkiaPaint().use { paint ->
-                paint.isAntiAlias = true
-                paint.mode = PaintMode.STROKE
-                paint.strokeWidth = width.toPx()
-                paint.strokeCap = PaintStrokeCap.ROUND
-                paint.strokeJoin = PaintStrokeJoin.ROUND
-                paint.color = NEON_LINE.copy(alpha = strength).toArgb()
-                paint.maskFilter = MaskFilter.makeBlur(FilterBlurMode.NORMAL, spread.toPx())
-                canvas.nativeCanvas.drawPath(skiaPath, paint)
-            }
-        }
-        canvas.restore()
+    val haze = NEON_DIVIDER_HEIGHT_DP.dp.toPx() + boxHalf
+    drawNeonPath(path, SolidColor(NeonLineWhite), Rect(left, yTop - haze, right, yBottom + haze))
+    if (name != null && spot != null) {
+        drawText(name, topLeft = Offset(spot.centre - name.size.width / 2f, labelY - name.size.height / 2f))
     }
 }
-
-/** The colour of the line between months: a white neon, the pale cold white of the glow round the boxes (it was a plain white, then an electric blue from 2026-11-25 to 2026-11-26) — and how bright the whole faded line is, half. */
-internal val NEON_LINE = Color(0xFFE4EEFF)
-internal const val NEON_LINE_STRENGTH = 0.5f
 
 /** How many days ahead of today the skin-care plan is worked out for the grid's evening codes (about three years; further on, days show no code). */
 internal const val GRID_PLAN_DAYS = 3 * 366

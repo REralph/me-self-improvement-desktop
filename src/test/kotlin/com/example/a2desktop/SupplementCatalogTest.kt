@@ -30,7 +30,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * What Mimi knows about the vitamins and minerals added with the + button: the limits (from the NHS pages, written out here from their
+ * What ME knows about the vitamins and minerals added with the + button: the limits (from the NHS pages, written out here from their
  * wording, not read back from the code), reading a typed name, splitting a daily amount over the day, choosing the times, and how an added
  * supplement counts in the day's safety check together with the built-in tablets.
  */

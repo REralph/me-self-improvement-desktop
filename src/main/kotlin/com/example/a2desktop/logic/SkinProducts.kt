@@ -1,11 +1,11 @@
 package com.example.a2desktop.logic
 
 // Taking a product off the skin-care list (the gear on the Calendar's Skin care card). The evening plan itself (SkinCare.kt, shared with the phone) knows only the
-// five built-in products, so a removed one is handled AFTER the plan is made: an evening that needs a removed product becomes the nearest evening that doesn't, and
+// six built-in products, so a removed one is handled AFTER the plan is made: an evening that needs a removed product becomes the nearest evening that doesn't, and
 // the spacing (which is the same for either exfoliant, and for any serum) is left exactly as the plan worked it out. Plain functions, unit-tested; desktop only.
 
 /** The built-in products the user can take off their list — everything but the sunscreen, which is only advice and not one of their products. */
-val REMOVABLE_PRODUCTS: List<Product> = listOf(Product.GLYCOLIC, Product.TONER, Product.NIACINAMIDE, Product.VITAMIN_C, Product.MOISTURISER)
+val REMOVABLE_PRODUCTS: List<Product> = listOf(Product.GLYCOLIC, Product.TONER, Product.NIACINAMIDE, Product.VITAMIN_C, Product.MOISTURISER, Product.ARBUTIN) // the gear numbers its rows by this list, so a new one goes on the end
 
 /** Whether an evening of this kind can still happen with the [retired] products gone: every product it puts on must still be there. */
 fun EveningKind.possibleWithout(retired: Set<Product>): Boolean = when (this) {
@@ -15,6 +15,7 @@ fun EveningKind.possibleWithout(retired: Set<Product>): Boolean = when (this) {
     EveningKind.BRIGHTEN -> Product.VITAMIN_C !in retired
     EveningKind.BOTH -> Product.NIACINAMIDE !in retired && Product.VITAMIN_C !in retired
     EveningKind.REST -> true
+    EveningKind.ARBUTIN -> Product.ARBUTIN !in retired
 }
 
 /**
@@ -26,16 +27,17 @@ fun EveningKind.insteadWithout(retired: Set<Product>): EveningKind {
     val order = when (this) {
         EveningKind.GLYCOLIC -> listOf(EveningKind.TONER)
         EveningKind.TONER -> listOf(EveningKind.GLYCOLIC)
-        EveningKind.CALM -> listOf(EveningKind.BRIGHTEN)
-        EveningKind.BRIGHTEN -> listOf(EveningKind.CALM)
-        EveningKind.BOTH -> listOf(EveningKind.CALM, EveningKind.BRIGHTEN)
+        EveningKind.CALM -> listOf(EveningKind.BRIGHTEN, EveningKind.ARBUTIN)
+        EveningKind.BRIGHTEN -> listOf(EveningKind.CALM, EveningKind.ARBUTIN)
+        EveningKind.BOTH -> listOf(EveningKind.CALM, EveningKind.BRIGHTEN, EveningKind.ARBUTIN)
         EveningKind.REST -> emptyList()
+        EveningKind.ARBUTIN -> listOf(EveningKind.CALM, EveningKind.BRIGHTEN)
     }
     return order.firstOrNull { it.possibleWithout(retired) } ?: EveningKind.REST
 }
 
-/** The evening kinds that can still be chosen for an evening with the [retired] products gone (all six when none is). */
-fun availableKinds(retired: Set<Product>): List<EveningKind> = EveningKind.entries.filter { it.possibleWithout(retired) }
+/** The evening kinds that can still be chosen for an evening with the [retired] products gone (all seven when none is), the rest night last. */
+fun availableKinds(retired: Set<Product>): List<EveningKind> = EveningKind.entries.filter { it.possibleWithout(retired) }.sortedBy { it == EveningKind.REST }
 
 /**
  * This day of the plan with the [retired] products gone: the evening is the kind that can still happen ([insteadWithout]), it puts on only products still on the
@@ -43,7 +45,9 @@ fun availableKinds(retired: Set<Product>): List<EveningKind> = EveningKind.entri
  */
 fun DayRoutine.withoutProducts(retired: Set<Product>): DayRoutine {
     if (retired.isEmpty()) return this
-    val kind = eveningKind.insteadWithout(retired)
+    // The alpha arbutin joined on SkinCareRules.ARBUTIN_FROM: an evening before that cannot be turned into one.
+    val gone = if (eveningKind != EveningKind.ARBUTIN && date.isBefore(SkinCareRules.ARBUTIN_FROM)) retired + Product.ARBUTIN else retired
+    val kind = eveningKind.insteadWithout(gone)
     val otherExfoliant = if (exfoliant == Product.GLYCOLIC) Product.TONER else Product.GLYCOLIC
     return copy(
         eveningKind = kind,

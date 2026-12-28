@@ -19,7 +19,7 @@ object QrPairing {
     fun encode(normalizedKey: String, pcName: String): String =
         SCHEME_PREFIX + "v=1&k=" + normalizedKey + "&n=" + URLEncoder.encode(pcName.take(60), "UTF-8")
 
-    /** Null unless [text] is a Mimi pairing code carrying a well-formed key. */
+    /** Null unless [text] is a ME pairing code carrying a well-formed key. */
     fun parse(text: String): Pairing? {
         val trimmed = text.trim()
         if (!trimmed.startsWith(SCHEME_PREFIX)) return null

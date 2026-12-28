@@ -46,7 +46,7 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 
 /**
- * The 👾 flying from its chip on the Habits card (PC1.6.1) to the day the countdown goes to (2026-11-29). The flying 👾 is PC1.2.3 and exists only while it is on its way; the 👾 in the day's cell (PC1.2.2) is
+ * The 👾 flying from its button beside the Phone in the top bar (PC0.11) to the day the countdown goes to (2026-11-29; until 2026-12-07 it could also take off from a chip on the Habits card, PC1.6.1). The flying 👾 is PC1.2.3 and exists only while it is on its way; the 👾 in the day's cell (PC1.2.2) is
  * hidden until it lands. The tests' pictures normally hold still (no flights: `a2desktop.flight=off` in the build); these switch it on and slow the flight to four seconds so it can be looked at on the way.
  */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -143,38 +143,39 @@ class DayOffFlightUiTest {
         return Rect(left, top, left + cellWidth, top + rowHeight)
     }
 
-    /** How many pixels of [area] are not the plain dark of the cell (the 👾 drawn there has colour in it). */
-    private fun Bitmap.ink(area: Rect): Int {
+    /** How many pixels of [area] are clearly different between the two pictures (the cell has its purple light in both; the 👾 and its glow are only there once it has landed). */
+    private fun changed(first: Bitmap, second: Bitmap, area: Rect): Int {
         var n = 0
         for (y in area.top.toInt() until area.bottom.toInt()) for (x in area.left.toInt() until area.right.toInt()) {
-            val c = getColor(x, y)
-            val r = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val b = c and 0xFF
-            if (maxOf(r, g, b) - minOf(r, g, b) > 40 && maxOf(r, g, b) > 90 && !(g > r + 60 && g > b + 40)) n++ // coloured, but not the countdown's green ring
+            val a = first.getColor(x, y)
+            val b = second.getColor(x, y)
+            if (listOf(16, 8, 0).sumOf { kotlin.math.abs(((a shr it) and 0xFF) - ((b shr it) and 0xFF)) } > 40) n++
         }
         return n
     }
 
-    @Test fun pressingTheChipSendsTheAlienFlyingFromTheChipToTheDayAndItLandsThereAndStays() {
+    @Test fun pressingTheAlienSendsItFlyingFromTheButtonToTheDayAndItLandsThereAndStays() {
         val r = rig(open = false)
         try {
-            assertNull(r.where("1.2.3"), "nothing flies before the chip is pressed")
-            r.press(assertNotNull(r.where("1.6.1"), "the chip").center)
+            assertNull(r.where("1.2.3"), "nothing flies before the 👾 is pressed")
+            val button = assertNotNull(r.where("0.11"), "the 👾 beside the phone (PC0.11)")
+            r.press(button.center)
             r.settle(14) // 0.7 s of the 4 s flight
-            val chip = assertNotNull(r.where("1.6.1"), "the chip, now lower in the column: the card has opened above it")
             val early = assertNotNull(r.where("1.2.3"), "the 👾 is in the air (PC1.2.3)")
             val day = r.cell(nov(13)) // the next days off
-            assertTrue(distance(early.center, chip.center) < distance(chip.center, day.center) * 0.5f, "it has only just left the chip: $early")
+            assertTrue(distance(early.center, button.center) < distance(button.center, day.center) * 0.5f, "it has only just left the button: $early, the button $button")
             r.settle(30) // 2.3 s in: about half way
             val middle = assertNotNull(r.where("1.2.3"))
-            val length = distance(chip.center, day.center)
-            assertTrue(distance(middle.center, chip.center) > length * 0.2f && distance(middle.center, day.center) > length * 0.2f, "and half way it is between the two, not at either: $middle")
+            val length = distance(button.center, day.center)
+            assertTrue(distance(middle.center, button.center) > length * 0.2f && distance(middle.center, day.center) > length * 0.2f, "and half way it is between the two, not at either: $middle")
             val marker = assertNotNull(r.where("1.2.2"), "the day's own 👾 is in its cell")
-            val hiddenInk = r.bitmap().ink(marker)
+            val hidden = r.bitmap()
             r.shot("dayoff_flight_midway")
             r.settle(120) // 6 s: landed
             assertNull(r.where("1.2.3"), "it has landed: nothing flies any more")
-            val landed = r.bitmap().ink(assertNotNull(r.where("1.2.2")))
-            assertTrue(landed > hiddenInk + 20, "and the 👾 is there in the day's cell now: $landed pixels of colour against $hiddenInk while it flew")
+            assertNotNull(r.where("1.2.2"))
+            val there = changed(hidden, r.bitmap(), marker)
+            assertTrue(there > 60, "and the 👾 is there in the day's cell now: $there pixels have changed since it was on its way")
             r.shot("dayoff_flight_landed")
         } finally {
             r.scene.close()
@@ -215,14 +216,14 @@ class DayOffFlightUiTest {
     @Test fun closingTheCardInFlightCallsTheAlienBackAndLeavesNothingBehind() {
         val r = rig(open = false)
         try {
-            r.press(assertNotNull(r.where("1.6.1")).center)
+            r.press(assertNotNull(r.where("0.11")).center)
             r.settle(14)
             assertNotNull(r.where("1.2.3"), "in the air")
-            r.press(assertNotNull(r.where("1.6.1")).center) // the chip again (it has moved down with the card): the card away
+            r.press(assertNotNull(r.where("0.11")).center) // the 👾 again: the card away
             r.settle(14)
             assertNull(r.where("1.2.3"), "called back")
             assertNull(r.where("1.2.2"), "and no 👾 is left on a day")
-            r.press(assertNotNull(r.where("1.6.1")).center) // and open again: a fresh flight
+            r.press(assertNotNull(r.where("0.11")).center) // and open again: a fresh flight
             r.settle(14)
             assertNotNull(r.where("1.2.3"), "a new flight starts")
         } finally {
@@ -234,7 +235,7 @@ class DayOffFlightUiTest {
         System.setProperty("a2desktop.flight", "off")
         val r = rig(open = false)
         try {
-            r.press(assertNotNull(r.where("1.6.1")).center)
+            r.press(assertNotNull(r.where("0.11")).center)
             r.settle(30)
             assertNull(r.where("1.2.3"), "no flight")
             assertNotNull(r.where("1.2.2"), "the 👾 is on its day at once")

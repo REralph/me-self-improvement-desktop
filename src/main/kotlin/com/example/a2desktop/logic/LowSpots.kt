@@ -51,11 +51,12 @@ fun lowSections(days: List<DayVitality>, overdue: List<RecurringNeed>, gymKnown:
     val lowDoses = perName.filter { (_, taken, counted) -> counted >= LOW_MIN_DAYS && taken * 100 < LOW_BELOW_PERCENT * counted }
         .sortedWith(compareBy({ (_, taken, counted) -> taken * 1000 / counted }, { it.first }))
     if (lowDoses.isNotEmpty()) {
-        val takenAll = perName.sumOf { it.second }
-        val countedAll = perName.sumOf { it.third }
+        // The part's own score as a number out of what it is worth in a day (2026-12-07, no percentage): the average of the vitamin points those days banked, over the days whose doses are all settled (a dose still to take today doesn't count against it).
+        val settled = recent.filter { it.due > 0 && it.pending.isEmpty() }
+        val pointsADay = if (settled.isEmpty()) 0 else Math.round(settled.sumOf { it.vitaminFraction } * VITAMIN_WEIGHT / settled.size).toInt()
         out += LowSection(
-            LowKind.VITAMINS, "💊", "Vitamins & supplements", "${percent(takenAll, countedAll)}% of doses taken",
-            lowDoses.take(LOW_MAX_ITEMS).map { (name, taken, counted) -> LowItem(name, "taken $taken of $counted days (${percent(taken, counted)}%)", supplementEffect(name)) },
+            LowKind.VITAMINS, "💊", "Vitamins & supplements", "$pointsADay of $VITAMIN_WEIGHT points a day",
+            lowDoses.take(LOW_MAX_ITEMS).map { (name, taken, counted) -> LowItem(name, "taken $taken of $counted days", supplementEffect(name)) },
             more = (lowDoses.size - LOW_MAX_ITEMS).coerceAtLeast(0),
         )
     }
@@ -86,12 +87,12 @@ fun lowSections(days: List<DayVitality>, overdue: List<RecurringNeed>, gymKnown:
     }
 
     // ---- bad habits ----
-    val habitDays = days.takeLast(LOW_WINDOW_DAYS).flatMap { it.badHabits }.groupingBy { it }.eachCount().filter { it.value >= LOW_HABIT_TIMES }
+    val habitDays = days.takeLast(LOW_WINDOW_DAYS).flatMap { day -> day.badHabits.filter { (day.habitPoints[it] ?: -BAD_HABIT_DAMAGE) < 0 } }.groupingBy { it }.eachCount().filter { it.value >= LOW_HABIT_TIMES }
     if (habitDays.isNotEmpty()) {
         val worst = habitDays.entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
         out += LowSection(
             LowKind.HABITS, "💥", "Bad habits", "${worst.sumOf { it.value }} times in $LOW_WINDOW_DAYS days",
-            worst.take(LOW_MAX_ITEMS).map { (name, n) -> LowItem(name, "$n times in $LOW_WINDOW_DAYS days", habitEffect(name)) },
+            worst.take(LOW_MAX_ITEMS).map { (name, n) -> LowItem(habitFace(name), "$n times in $LOW_WINDOW_DAYS days", habitEffect(name)) },
             more = (worst.size - LOW_MAX_ITEMS).coerceAtLeast(0),
         )
     }

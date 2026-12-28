@@ -123,7 +123,7 @@ class VitalityLevelsTest {
         try {
             assertNotNull(r.where("1.15.7"), "the arrow")
             assertNotNull(r.where("1.15.4"), "the settings button")
-            listOf("1.15.1", "1.15.30", "1.15.31", "1.15.32", "1.15.24", "1.15.25", "1.15.26").forEach { assertNull(r.where(it), "$it is not in the one-row card") }
+            listOf("1.15.1", "1.15.30", "1.15.31", "1.15.32", "1.15.26").forEach { assertNull(r.where(it), "$it is not in the one-row card") }
             assertTrue(r.where("1.15")!!.height < 80f, "one line: ${r.where("1.15")!!.height} dp")
         } finally {
             r.scene.close()
@@ -134,12 +134,12 @@ class VitalityLevelsTest {
         val r = card(VitalityLevel.SUMMARY)
         try {
             assertNotNull(r.where("1.15.1"), "the companion, with its animation")
+            assertNotNull(r.where("1.15.6"), "and the word that comes forward beside him (in the summary too, since 2026-12-07: the phone's card is a summary by default)")
             assertNotNull(r.where("1.15.30"), "the selected day: its points and what earned and lost them")
             assertNotNull(r.where("1.15.31"), "the score tiles: today, 3 days, 7 days and a longer stretch")
-            listOf("1.15.24", "1.15.25").forEach { assertNotNull(r.where(it), "$it: how he has been and where he can go") }
             listOf("1.15.32.1", "1.15.32.2", "1.15.32.3").forEach { assertNotNull(r.where(it), "$it: what has not been taken, what is needed and what to change") }
             // What the full card has and the summary leaves out.
-            listOf("1.15.6", "1.15.18", "1.15.19", "1.15.13", "1.15.26").forEach { assertNull(r.where(it), "$it is only in the full card") }
+            listOf("1.15.18", "1.15.13", "1.15.26").forEach { assertNull(r.where(it), "$it is only in the full card") }
             // Only the first few things needed (the full card lists up to eight).
             val needed = r.where("1.15.32.2")!!
             assertTrue(needed.height < 90f, "${SUMMARY_NEEDS} of the ${needs.size} things needed: ${needed.height} dp tall")
@@ -151,7 +151,7 @@ class VitalityLevelsTest {
     @Test fun theFullCardHasEverythingAndNotTheSummarysOwnLines() {
         val r = card(VitalityLevel.FULL)
         try {
-            listOf("1.15.1", "1.15.6", "1.15.30", "1.15.31", "1.15.32", "1.15.24", "1.15.25", "1.15.26").forEach { assertNotNull(r.where(it), "$it is in the full card") }
+            listOf("1.15.1", "1.15.6", "1.15.30", "1.15.31", "1.15.32", "1.15.26").forEach { assertNotNull(r.where(it), "$it is in the full card") }
         } finally {
             r.scene.close()
         }

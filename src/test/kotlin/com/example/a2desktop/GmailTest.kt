@@ -38,7 +38,7 @@ import kotlin.test.assertTrue
  * text of a message. The "browser" is a function that answers Google's page the way the user's click would.
  */
 class GmailTest {
-    private val account = "alexrobinson@gmail.com"
+    private val account = "alexr@gmail.com"
     private val b64 = Base64.getUrlEncoder().withoutPadding()
 
     private fun clientJson(kind: String = "installed") =
@@ -47,7 +47,7 @@ class GmailTest {
     private class FakeGoogle {
         val server: HttpServer = HttpServer.create(InetSocketAddress(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)), 0), 0)
         val base get() = "http://127.0.0.1:${server.address.port}"
-        var profileEmail = "alexrobinson@gmail.com"
+        var profileEmail = "alexr@gmail.com"
         var grantedScope = "https://www.googleapis.com/auth/gmail.readonly"
         var challenge: String? = null
         var refreshInvalid = false
@@ -269,14 +269,14 @@ class GmailTest {
     }
 
     @Test fun googleSpellingTheSameMailboxAnotherWayIsStillTheRightAccountButAnotherMailboxIsNot() {
-        google.profileEmail = "robinson8@googlemail.com" // Google's own spelling of the mailbox the section is named after
+        google.profileEmail = "user1@googlemail.com" // Google's own spelling of the mailbox the section is named after
         val tokens = MemoryTokenStore()
-        assertEquals(MailResult.Ok(Unit), source(tokens).connect("robinson8@gmail.com"))
-        assertEquals("RT1", tokens.refreshToken("robinson8@gmail.com"))
-        google.profileEmail = "robinson9@gmail.com"
+        assertEquals(MailResult.Ok(Unit), source(tokens).connect("user1@gmail.com"))
+        assertEquals("RT1", tokens.refreshToken("user1@gmail.com"))
+        google.profileEmail = "user2@gmail.com"
         val other = MemoryTokenStore()
-        assertIs<MailResult.Failed>(source(other).connect("robinson8@gmail.com"))
-        assertNull(other.refreshToken("robinson8@gmail.com"))
+        assertIs<MailResult.Failed>(source(other).connect("user1@gmail.com"))
+        assertNull(other.refreshToken("user1@gmail.com"))
     }
 
     @Test fun signingInAsSomeoneElseIsRefusedAndNothingIsKept() {
@@ -324,7 +324,7 @@ class GmailTest {
         val file = File(tempDir(), "gmail-tokens.json")
         FileTokenStore(file).save(account, "RT-file")
         FileTokenStore(file).save("Other@gmail.com", "RT-other")
-        assertEquals("RT-file", FileTokenStore(file).refreshToken("ALEXROBINSON@gmail.com"), "the address's capitals don't matter")
+        assertEquals("RT-file", FileTokenStore(file).refreshToken("ALEXR@gmail.com"), "the address's capitals don't matter")
         FileTokenStore(file).forget(account)
         assertNull(FileTokenStore(file).refreshToken(account))
         assertEquals("RT-other", FileTokenStore(file).refreshToken("other@gmail.com"))

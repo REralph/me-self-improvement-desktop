@@ -32,8 +32,6 @@ import com.example.a2desktop.ui.HABIT_CORE_WHITENESS
 import com.example.a2desktop.ui.HABIT_NEON_MAX
 import com.example.a2desktop.ui.habitCoreStops
 import com.example.a2desktop.ui.Page
-import com.example.a2desktop.ui.NEON_TODAY_WHITE_GLOW_BRIGHTNESS
-import com.example.a2desktop.ui.NEON_TODAY_WHITE_TUBE_BRIGHTNESS
 import com.example.a2desktop.ui.PULSE_EVERY_MAX_MILLIS
 import com.example.a2desktop.ui.PULSE_EVERY_MIN_MILLIS
 import com.example.a2desktop.ui.PULSE_GROW_MILLIS
@@ -73,7 +71,7 @@ import org.jetbrains.skia.Bitmap
 
 /**
  * The Calendar's day cells (2026-11-27): a day's habits are two thin neon lines INSIDE the cell, one near each side, in the habit's colour — shared out equally between the colours when there are several —
- * instead of a ring round the border; today's cell is framed in thick WHITE neon when it has habits (red when it has none), and every ten to fifteen seconds it grows a little, the cells beside it give way and
+ * instead of a ring round the border; today's cell has no line round it (2026-12-09: its light is a pressed day's, see SelectedDayUiTest), and every ten to fifteen seconds it grows a little, the cells beside it give way and
  * it shakes. Drawn for real in a headless window; the days' colours are looked for by hue (a neon line is the habit's colour at about half strength over the dark cell).
  */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -88,7 +86,10 @@ class NeonLinesUiTest {
 
     private class Phone(val today: LocalDate, val json: Json) : SnapshotSource {
         override fun fetch(address: LinkAddress, pairingKey: String): LinkResult {
-            val snapshot = sampleSnapshot(today).copy(deviceName = "Test Phone")
+            // The Gym ends the streak here, so that a day with it has that one habit's lines alone (healthy habits keep the streak since 2026-12-25; ScoringRulesTest has that rule).
+            val sample = sampleSnapshot(today)
+            val streak = sample.habits.first { it.isStreakHabit }.id
+            val snapshot = sample.copy(deviceName = "Test Phone", habits = sample.habits.map { if (it.name == "Gym") it.copy(breaksStreakOfHabitId = streak) else it })
             return LinkResult.Ok(snapshot, json.encodeToString(snapshot))
         }
     }
@@ -172,10 +173,10 @@ class NeonLinesUiTest {
         return count
     }
 
-    /** The colour of the empty bottom middle of [cell] (clear of the habit dots on the left and the chips on the right), the dark of the cell itself. */
+    /** The colour of the empty bottom middle of [cell] (clear of the marks on the left and the chips on the right), the dark of the cell itself. */
     private fun Bitmap.backgroundOf(cell: Rect): Int = getColor((cell.center.x + 8f).toInt(), (cell.bottom - 10f).toInt())
 
-    // The strips the two lines are in: from the cell's edge to 7 dp in (where the cell's own writing begins), clear of the rounded corners and of the habit dots at the bottom left.
+    // The strips the two lines are in: from the cell's edge to 7 dp in (where the cell's own writing begins), clear of the rounded corners and of the marks at the bottom left.
     private fun leftBand(cell: Rect) = Rect(cell.left + 1f, cell.top + 14f, cell.left + 7f, cell.bottom - 20f)
     private fun rightBand(cell: Rect) = Rect(cell.right - 7f, cell.top + 14f, cell.right - 1f, cell.bottom - 20f)
 
@@ -203,6 +204,26 @@ class NeonLinesUiTest {
             assertTrue(top < 3 && bottom < 3, "no ring along the top ($top) or bottom ($bottom) edge")
             assertTrue(brightest[0] < 200, "and quiet: the brightest channel on the lines is ${brightest[0]} (the habit's own colour is not glaring)")
             assertTrue(HABIT_NEON_BRIGHTNESS < 0.5f + 1e-6f, "shown at half strength or less")
+        } finally {
+            r.scene.close()
+        }
+    }
+
+    @Test fun aDaysHabitsAreItsTwoLinesAloneWithNoDotsInTheSquare() {
+        val r = rig()
+        try {
+            val day = LocalDate.of(2026, 10, 6)
+            r.store.applyHabitDay(day, setOf(gym))
+            val habit = r.store.colorsOn(day).single()
+            val cell = r.cell(day)
+            val picture = r.bitmap()
+            // A dot is a patch of the habit's very own colour; the lines are at half strength with a pale core. Between the two lines there is none of it (with a dot back at the bottom left there are over twenty such pixels).
+            var own = 0
+            for (y in cell.top.toInt() until cell.bottom.toInt()) for (x in (cell.left + 7f).toInt() until (cell.right - 7f).toInt()) {
+                val c = picture.getColor(x, y)
+                if (abs(c.ch(16) - habit.ch(16)) <= 12 && abs(c.ch(8) - habit.ch(8)) <= 12 && abs(c.ch(0) - habit.ch(0)) <= 12) own++
+            }
+            assertTrue(own < 6, "no dot in the habit's colour: $own pixels of it between the lines")
         } finally {
             r.scene.close()
         }
@@ -380,7 +401,7 @@ class NeonLinesUiTest {
         }
     }
 
-    /** For looking at: a picture of the month grid with one, two and three habits on its days, today with a habit (white frame) and the red-framed today of a day with none. */
+    /** For looking at: a picture of the month grid with one, two and three habits on its days, today with a habit and today with none. */
     @Test fun aPictureOfTheGridWithTheLines() {
         val r = rig()
         try {
@@ -391,12 +412,12 @@ class NeonLinesUiTest {
             r.store.applyHabitDay(today, setOf(gym))
             val grid = r.gridBounds()
             val picture = r.bitmap()
-            java.io.File("build/test-shots").also { it.mkdirs() }.resolve("neon_lines_grid_today_white.png").writeBytes(
+            java.io.File("build/test-shots").also { it.mkdirs() }.resolve("neon_lines_grid_today.png").writeBytes(
                 org.jetbrains.skia.Image.makeFromBitmap(picture).encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes,
             )
             r.store.applyHabitDay(today, emptySet())
             val without = r.bitmap()
-            java.io.File("build/test-shots").resolve("neon_lines_grid_today_red.png").writeBytes(
+            java.io.File("build/test-shots").resolve("neon_lines_grid_today_no_habit.png").writeBytes(
                 org.jetbrains.skia.Image.makeFromBitmap(without).encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes,
             )
             assertTrue(grid.width > 300f)
@@ -407,69 +428,24 @@ class NeonLinesUiTest {
 
     // ---- today ----
 
-    @Test fun todayWithAHabitHasAThinWhiteLineAroundItsEdgeWithTheHabitLinesInsideIt() {
+    @Test fun todayHasNoLineRoundItAndItsHabitLinesSitWhereEveryOtherDaysDo() {
+        // 2026-12-09: "remove the white box around the current date" — what lights today now is the pressed day's glow (SelectedDayUiTest), which these pictures have switched off.
         val r = rig()
         try {
+            val yesterday = today.minusDays(1)
             r.store.applyHabitDay(today, setOf(gym))
-            val yellow = r.store.colorsOn(today).single()
-            val cell = r.cell(today)
+            r.store.applyHabitDay(yesterday, setOf(gym))
+            val here = r.cell(today)
+            val there = r.cell(yesterday)
             val picture = r.bitmap()
-            val y = cell.center.y.toInt()
-            // The tube: white (every channel high) and THIN, right on the edge of the border — the red one is 3 dp and pink, the white one was 5.4 dp until 2026-11-28 (5 or 6 pixels in a row at this scale), now 1.8.
-            // (Since 2026-11-28 the white is about a third less bright: white at 62% over the dark cell is a pale grey-white, every channel above 120 and close together.)
-            fun pale(c: Int) = minOf(c.ch(16), c.ch(8), c.ch(0)) >= 120 && maxOf(c.ch(16), c.ch(8), c.ch(0)) - minOf(c.ch(16), c.ch(8), c.ch(0)) < 40
-            val whitePixels = (0..9).count { dx -> pale(picture.getColor(cell.left.toInt() + dx, y)) }
-            assertTrue(whitePixels in 1..3, "a thin white line along today's edge, not the thick frame it was ($whitePixels white pixels in a row)")
-            val first = picture.getColor(cell.left.toInt(), y)
-            assertTrue(pale(first), "and it is the very edge of the cell that is white, not a line further in (red ${first.ch(16)}, green ${first.ch(8)}, blue ${first.ch(0)})")
-            assertTrue(maxOf(first.ch(16), first.ch(8), first.ch(0)) < 215, "and not as bright as it was (red ${first.ch(16)}, green ${first.ch(8)}, blue ${first.ch(0)})")
-            val glow = picture.getColor(cell.left.toInt() - 4, y)
-            assertTrue(maxOf(glow.ch(16), glow.ch(8), glow.ch(0)) - minOf(glow.ch(16), glow.ch(8), glow.ch(0)) < 45 && glow.ch(8) > 30, "a white glow spills into the gap beside it (red ${glow.ch(16)}, green ${glow.ch(8)}, blue ${glow.ch(0)})")
-            // The habit's lines are still there, inside the frame and clear of it: low in the cell, below the work times, the brightest pixel across the line is the habit's colour at half strength over the
-            // cell's own colour beside it.
-            val row = (cell.top + 76f).toInt()
-            val line = picture.brightestIn(Rect(cell.left + 4f, 0f, cell.left + 12f, 1f), row)
-            val beside = picture.getColor((cell.left + 32f).toInt(), row)
-            fun half(shift: Int) = (yellow.ch(shift) + beside.ch(shift)) / 2
-            // The brightest pixel is somewhere between the faded line (the habit's colour at half strength) and the hot core down its middle (the colour brightened toward white, 2026-11-28).
-            val faded = (0xFF shl 24) or (half(16) shl 16) or (half(8) shl 8) or half(0)
-            val hot = habitCoreStops(listOf(Color(yellow))).first().second.toArgb()
-            val distance = distanceToSegment(line, faded, hot)
-            assertTrue(distance < 45, "the habit's line is inside the frame, in the habit's colour (off by $distance: red ${line.ch(16)}, green ${line.ch(8)}, blue ${line.ch(0)})")
-            val frame = picture.getColor(cell.left.toInt(), row)
-            assertTrue(minOf(frame.ch(16), frame.ch(8), frame.ch(0)) >= 120, "and the frame itself, outside it, is white (red ${frame.ch(16)}, green ${frame.ch(8)}, blue ${frame.ch(0)})")
-        } finally {
-            r.scene.close()
-        }
-    }
-
-    @Test fun todayWithNoHabitKeepsItsRedFrame() {
-        val r = rig()
-        try {
-            r.withoutHabits()
-            assertEquals(emptyList(), r.store.colorsOn(today), "no habit today")
-            val cell = r.cell(today)
-            val picture = r.bitmap()
-            val y = cell.center.y.toInt()
-            val tube = (0..4).map { picture.getColor(cell.left.toInt() + it, y) }.maxByOrNull { it.ch(8) }!!
-            assertTrue(tube.ch(16) - tube.ch(8) > 30, "still the pink-red tube (red ${tube.ch(16)}, green ${tube.ch(8)})")
-            val glow = picture.getColor(cell.left.toInt() - 4, y)
-            assertTrue(glow.ch(16) - glow.ch(8) in 40..80, "and the red glow (red ${glow.ch(16)}, green ${glow.ch(8)})")
-        } finally {
-            r.scene.close()
-        }
-    }
-
-    @Test fun todayWithOnlyTheStreakHabitThatShowsByItselfIsWhiteToo() {
-        // With nothing recorded today the phone's streak habit (the blue one in the sample) shows on the day by itself: that is a habit's colour in the cell, so today is white.
-        val r = rig()
-        try {
-            r.store.applyHabitDay(today, emptySet())
-            assertEquals(1, r.store.colorsOn(today).size, "the streak habit's colour")
-            val cell = r.cell(today)
-            val picture = r.bitmap()
-            val c = picture.getColor(cell.left.toInt(), cell.center.y.toInt())
-            assertTrue(minOf(c.ch(16), c.ch(8), c.ch(0)) >= 120, "white (red ${c.ch(16)}, green ${c.ch(8)}, blue ${c.ch(0)})")
+            // How far in from the left edge the habit's line is brightest, low in the cell where nothing else is written near the edge.
+            fun lineAt(cell: Rect) = (1..12).maxByOrNull { dx -> picture.getColor(cell.left.toInt() + dx, (cell.top + 76f).toInt()).glow() }!!
+            assertTrue(abs(lineAt(here) - lineAt(there)) <= 1, "today's habit line is where yesterday's is (${lineAt(here)} and ${lineAt(there)} px in)")
+            val edge = picture.getColor(here.left.toInt(), here.center.y.toInt())
+            assertTrue(minOf(edge.ch(16), edge.ch(8), edge.ch(0)) < 100, "no white line on its edge (red ${edge.ch(16)}, green ${edge.ch(8)}, blue ${edge.ch(0)})")
+            val outside = picture.getColor(here.left.toInt() - 4, here.center.y.toInt()).glow()
+            val plain = picture.getColor(there.left.toInt() - 4, there.center.y.toInt()).glow()
+            assertTrue(abs(outside - plain) <= 24, "and no glow outside it ($outside against $plain beside another day)")
         } finally {
             r.scene.close()
         }
@@ -507,7 +483,6 @@ class NeonLinesUiTest {
         assertTrue(PULSE_TODAY_GROW_X <= 0.05f && PULSE_TODAY_GROW_Y <= 0.04f && PULSE_NEIGHBOUR_SHRINK_X <= 0.03f, "the swell is small (it was 10%, 7% and 6%)")
         assertTrue(PULSE_SHAKE_STEPS.maxOf { abs(it) } <= 2f, "and the sway is a dp or two")
         assertTrue(TODAY_REST_GROW_X in 0.02f..0.07f && TODAY_REST_GROW_Y in 0.015f..0.06f, "today's cell is a little bigger than the others all the time")
-        assertTrue(NEON_TODAY_WHITE_TUBE_BRIGHTNESS <= 0.7f && NEON_TODAY_WHITE_GLOW_BRIGHTNESS <= 0.4f, "and its white light is less bright than it was (0.95 and 0.5)")
     }
 
     @Test fun theShakeDiesAwayAndEndsAtRest() {

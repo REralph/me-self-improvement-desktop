@@ -10,16 +10,9 @@ import com.example.a2desktop.kindle.KindleServer
 import com.example.a2desktop.kindle.KindleSettings
 import com.example.a2desktop.kindle.RainForecastSource
 import com.example.a2desktop.logic.CARE_DAY_STARTS_AT_HOUR
-import com.example.a2desktop.logic.EveningKind
-import com.example.a2desktop.logic.SeasonalUv
-import com.example.a2desktop.logic.SkinCareLog
 import com.example.a2desktop.logic.Supplement
-import com.example.a2desktop.logic.WorkSchedule
 import com.example.a2desktop.logic.careDayOf
 import com.example.a2desktop.logic.followCareDay
-import com.example.a2desktop.logic.planRoutine
-import com.example.a2desktop.logic.skinNote
-import com.example.a2desktop.logic.skinNoteFor
 import java.net.HttpURLConnection
 import java.net.URI
 import java.time.LocalDate
@@ -31,8 +24,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * The day the Supplements and the Skin care call "today" on the desktop (it begins at 03:00, so a late night is still the evening before): the rule itself, how the store keeps it beside the calendar's today, what the
- * Kindle page ticks on, and what the small line over an evening on the Skin care card says. Saturday 28 November 2026 is the day in these tests.
+ * The day the Supplements and the Skin care call "today" on the desktop (it begins at midnight since 2026-12-21; from 2026-11-28 it was 03:00, so a late night was still the evening before): the rule itself, how the store
+ * keeps it beside the calendar's today and what the Kindle page ticks on. Saturday 28 November 2026 is the day in these tests.
  */
 class CareDayTest {
     private fun at(day: Int, hour: Int, minute: Int = 0) = LocalDateTime.of(2026, 11, day, hour, minute)
@@ -40,18 +33,20 @@ class CareDayTest {
 
     // ---- the care day ----
 
-    @Test fun theCareDayBeginsAtThreeInTheMorning() {
-        assertEquals(3, CARE_DAY_STARTS_AT_HOUR)
+    @Test fun theCareDayBeginsAtMidnightSoItIsTheCalendarDay() {
+        assertEquals(0, CARE_DAY_STARTS_AT_HOUR)
+        assertEquals(nov(28), careDayOf(at(28, 0, 0)), "midnight is the new day")
+        assertEquals(nov(27), careDayOf(at(27, 23, 59)), "a minute before is still the day before")
+        assertEquals(nov(28), careDayOf(at(28, 0, 30)))
+        assertEquals(nov(28), careDayOf(at(28, 2, 59)), "it no longer waits until 03:00 (the rule from 2026-11-28 to 2026-12-21)")
         assertEquals(nov(28), careDayOf(at(28, 3, 0)))
-        assertEquals(nov(27), careDayOf(at(28, 2, 59)), "a minute before is still the evening before")
-        assertEquals(nov(27), careDayOf(at(28, 0, 0)))
-        assertEquals(nov(27), careDayOf(at(28, 0, 30)))
-        assertEquals(nov(28), careDayOf(at(28, 23, 59)), "the evening before midnight is still its own day")
+        assertEquals(nov(28), careDayOf(at(28, 23, 59)))
     }
 
-    @Test fun theDayBeforeIsFoundAcrossAMonthAndAYear() {
-        assertEquals(LocalDate.of(2026, 10, 31), careDayOf(LocalDateTime.of(2026, 11, 1, 1, 0)))
-        assertEquals(LocalDate.of(2026, 12, 31), careDayOf(LocalDateTime.of(2027, 1, 1, 0, 30)))
+    @Test fun theNewDayIsFoundAcrossAMonthAndAYear() {
+        assertEquals(LocalDate.of(2026, 11, 1), careDayOf(LocalDateTime.of(2026, 11, 1, 1, 0)))
+        assertEquals(LocalDate.of(2027, 1, 1), careDayOf(LocalDateTime.of(2027, 1, 1, 0, 30)))
+        assertEquals(LocalDate.of(2026, 10, 31), careDayOf(LocalDateTime.of(2026, 10, 31, 23, 59)))
     }
 
     @Test fun theSelectedDayFollowsTheCareDayOnlyIfItWasTheOneSelected() {
@@ -67,18 +62,18 @@ class CareDayTest {
         assertEquals(nov(28), store.careToday)
     }
 
-    @Test fun theStoreMovesBothDaysFromTheClockAndTheCareDayLagsUntilThree() {
+    @Test fun theStoreMovesBothDaysFromTheClockTogetherAtMidnight() {
         val store = DesktopStore(nov(27))
         store.refreshToday(at(27, 22, 0))
         assertEquals(nov(27), store.today); assertEquals(nov(27), store.careToday)
-        store.refreshToday(at(28, 0, 30))
-        assertEquals(nov(28), store.today, "the calendar has gone on to the 28th")
-        assertEquals(nov(27), store.careToday, "the supplements and the skin care have not")
-        store.refreshToday(at(28, 2, 59))
+        store.refreshToday(at(27, 23, 59))
         assertEquals(nov(27), store.careToday)
-        store.refreshToday(at(28, 3, 0))
-        assertEquals(nov(28), store.careToday, "at 03:00 they follow")
-        assertEquals(nov(28), store.today)
+        store.refreshToday(at(28, 0, 0))
+        assertEquals(nov(28), store.today, "the calendar has gone on to the 28th")
+        assertEquals(nov(28), store.careToday, "and so have the supplements and the skin care: everything goes on at midnight")
+        store.refreshToday(at(28, 0, 30))
+        assertEquals(nov(28), store.careToday)
+        assertEquals(nov(27), store.lastNight, "the day just left is still remembered, for its trailing light")
     }
 
     // ---- the Kindle page ----
@@ -95,7 +90,7 @@ class CareDayTest {
         return c.responseCode
     }
 
-    @Test fun halfPastMidnightTheKindlePageTicksTheSupplementsOnTheEveningBeforeButTheHabitsOnTheCalendarDay() {
+    @Test fun halfPastMidnightTheKindlePageTicksTheNewDayLikeEverythingElse() {
         val calendarDay = nov(19)
         val vitamins = VitaminStore()
         val store = DesktopStore(calendarDay).apply { loadSampleData() }
@@ -107,8 +102,8 @@ class CareDayTest {
         try {
             val habit = store.habits.first { !it.isStreak }
             assertEquals(303, request(server.port, "/k/testkey9/do", "a=supp&id=b:CREATINE&at=supp"))
-            assertEquals(true, vitamins.marksOn(nov(18))[Supplement.CREATINE], "the supplement went to the evening before (the 18th)")
-            assertNull(vitamins.marksOn(calendarDay)[Supplement.CREATINE], "and not to the new date")
+            assertEquals(true, vitamins.marksOn(calendarDay)[Supplement.CREATINE], "the supplement went to the new day, from midnight")
+            assertNull(vitamins.marksOn(nov(18))[Supplement.CREATINE], "and not to the evening before (the rule until 2026-12-21)")
             assertEquals(303, request(server.port, "/k/testkey9/do", "a=habit&id=${habit.id}&at=habits"))
             assertTrue(habit.id in store.logs[calendarDay].orEmpty(), "a habit goes by the calendar day, as before")
             assertTrue(habit.id !in store.logs[nov(18)].orEmpty())
@@ -132,29 +127,6 @@ class CareDayTest {
             assertNull(vitamins.marksOn(nov(18))[Supplement.CREATINE])
         } finally {
             server.stop()
-        }
-    }
-
-    // ---- the line over an evening ----
-
-    @Test fun theSkinNoteIsTheSameOnTheDesktop() {
-        assertEquals(skinNote(EveningKind.REST, EveningKind.BRIGHTEN, beforeSkipped = false), "Rest day · day before: Vitamin C")
-        assertEquals(skinNote(EveningKind.GLYCOLIC, EveningKind.REST, beforeSkipped = false), "Day before: rest")
-        assertEquals(skinNote(EveningKind.REST, EveningKind.GLYCOLIC, beforeSkipped = true), "Rest day · day before: rest")
-        assertEquals(skinNote(EveningKind.REST, null, beforeSkipped = false), "Rest day")
-        assertEquals(skinNote(EveningKind.CALM, null, beforeSkipped = false), "")
-    }
-
-    @Test fun eachEveningOfTheRealRoutineNamesTheEveningBeforeIt() {
-        val start = nov(20)
-        val log = SkinCareLog()
-        val routine = planRoutine(nov(28), start, 2, log, WorkSchedule.EMPTY, SeasonalUv, null)
-        val byDate = routine.associateBy { it.date }
-        routine.filter { it.date.isAfter(start) }.forEach { day ->
-            val before = byDate.getValue(day.date.minusDays(1)).eveningKind
-            val note = skinNoteFor(day, routine, log)
-            assertEquals(if (before == EveningKind.REST) "rest" else before.label, note.substringAfter("ay before: "), "${day.date}: $note")
-            assertEquals(day.eveningKind == EveningKind.REST, note.startsWith("Rest day"))
         }
     }
 }

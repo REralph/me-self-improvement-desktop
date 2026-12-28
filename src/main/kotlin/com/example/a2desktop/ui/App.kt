@@ -1,5 +1,10 @@
 package com.example.a2desktop.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -110,7 +115,7 @@ fun A2App(
     vitality: VitalityStore = remember { VitalityStore() },
     // How the Supplements and Skin care cards are shown (full size always, or minimised): memory-only unless the app passes the real one.
     cardPrefs: com.example.a2desktop.data.CardPrefsStore = remember { com.example.a2desktop.data.CardPrefsStore(null, cardsStartExpanded()) },
-    // Whether Mimi starts with Windows (the switch in the top bar). Memory-only and unable to touch Windows unless the app passes the real one.
+    // Whether ME starts with Windows (the switch in the top bar). Memory-only and unable to touch Windows unless the app passes the real one.
     startup: com.example.a2desktop.data.StartupLaunch = remember { com.example.a2desktop.data.StartupLaunch.inMemory() },
     // The request the Settings → Copy data pencil edits (it goes after "My specific request:" in the copy). Memory-only unless the app passes the real one.
     copyData: com.example.a2desktop.data.CopyDataStore = remember { com.example.a2desktop.data.CopyDataStore() },
@@ -120,12 +125,18 @@ fun A2App(
     dayOffClock: () -> ZonedDateTime = ::defaultDayOffClock,
     // Whether the 👾 countdown card (top of the Calendar's right column) is showing as the app opens. The app itself passes true; previews and tests leave it hidden.
     initialDayOffOpen: Boolean = false,
+    // How wide the Calendar's side columns were left. Memory-only unless the app passes the real one.
+    columns: com.example.a2desktop.data.ColumnWidthStore = remember { com.example.a2desktop.data.ColumnWidthStore() },
     // The slow starry-snow background behind every page. On, except in the tests (their build sets `a2desktop.stars` to `off`: their pictures must not move).
     stars: Boolean = System.getProperty("a2desktop.stars") != "off",
+    // The window's own controls (see TitleBar.kt): minimise, maximise and close at the end of the top bar, and an empty part of the bar moving the window. The app passes them; previews and page tests have no window.
+    windowControls: WindowControls? = null,
 ) {
     var page by remember { mutableStateOf(initialPage) }
-    // Whether the 👾 countdown card is showing on the Calendar: the button in the top bar (or the card's ✕) shows and hides it.
+    // Whether the 👾 countdown card is showing on the Calendar: the 👾 beside the Phone in the top bar shows and hides it.
     var dayOffOpen by remember { mutableStateOf(initialDayOffOpen) }
+    // The flying 👾 (DayOffFlight.kt): kept here so the top bar's button can say it takes off from itself.
+    val dayOffFlight = remember { DayOffFlightState() }
     // The settings drop-down at the far right of the top bar (2026-11-26): open or shut.
     var settingsOpen by remember { mutableStateOf(false) }
     // The Connect Gmail view belongs to Jobs: it is opened from the Jobs page header, and any tap in the top bar goes back to the Jobs table.
@@ -161,6 +172,7 @@ fun A2App(
             val sender = CareSender { commands, onDone -> link.sendCare(commands, null, onDone) }
             skinCare.sender = sender
             vitamins.sender = sender
+            skinCare.phoneShares = store.phoneSharesSkin
             skinCare.applyRemote(record.skin)
             vitamins.applyRemote(record.vitamins)
             // The supplements added with + are the phone's list too, once the phone keeps them: this PC's own list is handed over once, then it follows the phone's (an older phone app leaves them as they were, on this PC only).
@@ -177,9 +189,15 @@ fun A2App(
     // The skin-care routine counts from the first day it is looked at, and confirming (tonight's routine, the zinc
     // dose) begins that day too — an evening or dose that isn't confirmed drops off the next day — so remember it.
     LaunchedEffect(store.careToday) {
-        // The day the skin care and the supplements began is noted as the CARE day (it begins at 03:00), like everything else they do.
+        // The day the skin care and the supplements began is noted as the CARE day (it begins at midnight, like the calendar's), like everything else they do.
         skinCare.ensureStarted(store.careToday)
         vitamins.ensureStarted(store.careToday)
+    }
+
+    // The town the UV forecast is for goes to the phone too, so the phone plans the evenings by the same sun (2026-12-16).
+    LaunchedEffect(store.care, store.phoneFeatures, weather.place, weather.off) {
+        val wanted = weather.townForPhone
+        if (store.care != null && store.phoneSharesSkin && wanted != null) skinCare.setTown(wanted)
     }
 
     // The forecast, refreshed quietly: once as the app opens (only if the one held is older than a few hours)
@@ -188,6 +206,15 @@ fun A2App(
         while (true) {
             weather.refresh()
             delay(30 * 60_000L)
+        }
+    }
+
+    // A date picked for the 👾 countdown whose moment has gone by is let go (2026-12-02): the countdown goes back to the next days off by itself — looked at as the app opens and every few seconds — so the card
+    // never sits at "That time has passed" with no hours and minutes and no 👾 on the calendar until someone presses Automatic.
+    LaunchedEffect(dayOff) {
+        while (true) {
+            if (dayOff.expirePassedPick(dayOffClock())) AppLog.info("action", "day-off pick passed: automatic again")
+            delay(5_000)
         }
     }
 
@@ -247,9 +274,24 @@ fun A2App(
                 if (stars) StarfieldBackground()
                 Column(modifier = Modifier.fillMaxSize()) {
                     NavBar(
-                        current = page, linkReachable = link.reachable, linkPaired = link.pairing != null, dev = dev, clipboard = clipboard,
+                        // Green while the phone answers, and also while it is pushing its data here (the way the link works when a VPN stops this PC opening connections to the phone).
+                        current = page, linkReachable = link.reachable || link.pushLive, linkPaired = link.pairing != null, dev = dev, clipboard = clipboard,
                         settingsOpen = settingsOpen, onToggleSettings = { settingsOpen = !settingsOpen },
                         onSelect = { connectOpen = false; page = it; AppLog.info("page", it.name) },
+                        dayOffLit = dayOffOpen && page == Page.CALENDAR,
+                        flight = dayOffFlight,
+                        // The 👾 beside the Phone (PC0.11): shows and hides the countdown card; from another page it goes to the Calendar with the card showing. The button tells the flying 👾 where it is, to take off from.
+                        onDayOff = {
+                            if (page != Page.CALENDAR) {
+                                connectOpen = false
+                                page = Page.CALENDAR
+                                dayOffOpen = true
+                            } else {
+                                dayOffOpen = !dayOffOpen
+                            }
+                            AppLog.info("action", "day-off panel ${if (dayOffOpen) "opened" else "closed"} from the top bar")
+                        },
+                        window = windowControls,
                     )
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         when {
@@ -265,12 +307,8 @@ fun A2App(
                             page == Page.CALENDAR -> CalendarPage(
                                 store, link, skinCare, weather, vitamins, emojis, supplements, vitality,
                                 cardPrefs = cardPrefs,
-                                dayOff = dayOff, dayOffClock = dayOffClock, dayOffOpen = dayOffOpen, onCloseDayOff = { dayOffOpen = false },
-                                // The 👾 chip on the Habits card (PC1.6.1) shows and hides the countdown card (the top bar's 👾, PC0.5, moved there on 2026-11-29).
-                                onToggleDayOff = {
-                                    dayOffOpen = !dayOffOpen
-                                    AppLog.info("action", "day-off panel ${if (dayOffOpen) "opened" else "closed"}")
-                                },
+                                dayOff = dayOff, dayOffClock = dayOffClock, dayOffOpen = dayOffOpen, flight = dayOffFlight, columns = columns,
+                                onLife = { connectOpen = false; page = Page.LIFE; AppLog.info("page", Page.LIFE.name) },
                             )
                             page == Page.GYM -> GymPage(store)
                             page == Page.DREAMS -> DreamsPage(store, clipboard, link)
@@ -279,7 +317,8 @@ fun A2App(
                     }
                 }
                 // The settings drop-down: drops from the ⚙ at the right of the top bar, as tall as its items need, over the page (a click anywhere else puts it away).
-                SettingsDropdown(open = settingsOpen, startup = startup, onClose = { settingsOpen = false }, store = store, copyData = copyData, clipboard = clipboard)
+                // (With the window buttons to the right of the ⚙ it drops that much further in, so that it still hangs from the ⚙.)
+                SettingsDropdown(open = settingsOpen, startup = startup, onClose = { settingsOpen = false }, store = store, copyData = copyData, clipboard = clipboard, fromRight = if (windowControls == null) 10.dp else WindowButtonWidth * 3)
                 // The numbered labels: a separate layer above everything, so they can't move what is underneath.
                 if (dev.enabled) DevOverlay(dev, clipboard)
             }
@@ -288,39 +327,51 @@ fun A2App(
 }
 
 /**
- * The bar along the top of every page: the name at the left, the pages after it, and at the right the Reference mode switch, the 👾 button
- * (just the emoji; it shows and hides the countdown card) and Phone.
+ * The bar along the top of every page, and the only one (2026-12-15: the window has no bar above it any more): the name at the left, the pages after it, and at the right the Reference mode switch, the Phone,
+ * **the 👾 beside it** (just the alien, as on the phone's top row; it shows and hides the countdown card — [AlienNavButton]), Settings and then the window's minimise, maximise and close ([WindowButtons]).
  */
 @Composable
 private fun NavBar(
     current: Page, linkReachable: Boolean, linkPaired: Boolean, dev: DevMode, clipboard: ClipboardAccess,
-    settingsOpen: Boolean, onToggleSettings: () -> Unit, onSelect: (Page) -> Unit,
+    settingsOpen: Boolean, onToggleSettings: () -> Unit, onSelect: (Page) -> Unit, dayOffLit: Boolean, onDayOff: () -> Unit, flight: DayOffFlightState,
+    window: WindowControls?,
 ) {
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(NAV_BAR_DP.dp)
             .devRef("0.1", "Navigation bar")
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
-            .border(1.dp, Color.White.copy(alpha = 0.06f))
-            .padding(horizontal = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .border(1.dp, Color.White.copy(alpha = 0.06f)),
     ) {
-        Column(modifier = Modifier.padding(end = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Mimi", fontSize = 21.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Text("desktop", fontSize = 9.sp, lineHeight = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // An empty part of the bar moves the window. It lies behind the buttons, so none of them can be dragged by.
+        if (window != null) WindowDragArea(window, Modifier.matchParentSize())
+        Row(
+            // No room is left after the window buttons: close reaches the very corner.
+            modifier = Modifier.fillMaxSize().padding(start = 20.dp, end = if (window == null) 20.dp else 0.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // The name (2026-12-13: ME, drawn so that the M and the E are the same shape turned — see MeLogo).
+            MeLogo(Modifier.padding(end = 28.dp))
+            Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Life is not a tab (2026-12-14): its button is beside Year on the Calendar.
+                Page.entries.filter { it != Page.PHONE && it != Page.LIFE }.forEach { NavItem(it, it == current) { onSelect(it) } }
+            }
+            // The Reference mode button (a plain button with a white neon line under it while it is on); Start with Windows moved into the settings drop-down behind the ⚙.
+            DevToggle(dev, clipboard)
+            Spacer(Modifier.width(12.dp))
+            // Phone is just the retro jelly phone, big (no word under it), lit by its own neon (2026-11-27, see PhoneStatusIcon.kt): green while the phone answers; yellow round its screen, with its aerial beating slowly, while it is paired but out of reach (so a link that has gone quiet shows on every page, not only on the Phone page); nothing before pairing.
+            PhoneNavButton(phoneLight(linkReachable, linkPaired), current == Page.PHONE) { onSelect(Page.PHONE) }
+            // The 👾 beside the Phone, as on the phone's top row (2026-12-02): the hours and minutes to the days off.
+            AlienNavButton(dayOffLit, onDayOff, flight)
+            Spacer(Modifier.width(4.dp))
+            // The settings button, the last of the app's own: its drop-down is [SettingsDropdown].
+            NavButton("⚙", "Settings", settingsOpen, modifier = Modifier.devRef("0.9", "Settings button"), onClick = onToggleSettings)
+            if (window != null) {
+                Spacer(Modifier.width(WindowButtonsGap))
+                WindowButtons(window, NAV_BAR_DP.dp)
+            }
         }
-        Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Page.entries.filter { it != Page.PHONE }.forEach { NavItem(it, it == current) { onSelect(it) } }
-        }
-        // The Reference mode button (a plain button with a white neon line under it while it is on); Start with Windows moved into the settings drop-down at the far right.
-        DevToggle(dev, clipboard)
-        Spacer(Modifier.width(12.dp))
-        // Phone is just the retro jelly phone, big (no word under it), lit by its own neon (2026-11-27, see PhoneStatusIcon.kt): green while the phone answers; yellow round its screen, with its aerial beating slowly, while it is paired but out of reach (so a link that has gone quiet shows on every page, not only on the Phone page); nothing before pairing.
-        PhoneNavButton(phoneLight(linkReachable, linkPaired), current == Page.PHONE) { onSelect(Page.PHONE) }
-        Spacer(Modifier.width(4.dp))
-        // The settings button, all the way to the right: its drop-down is [SettingsDropdown].
-        NavButton("⚙", "Settings", settingsOpen, modifier = Modifier.devRef("0.9", "Settings button"), onClick = onToggleSettings)
     }
 }
 
@@ -347,26 +398,26 @@ private fun NavItem(page: Page, selected: Boolean, onClick: () -> Unit) = NavBut
  */
 @Composable
 private fun NavButton(glyph: String, label: String?, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    // No box round the one showing (2026-12-13): a neon outline round its emoji, in the emoji's own colour — the standard for every emoji that is a button.
+    val neon = rememberEmojiColor(glyph)
     Box(modifier = modifier, contentAlignment = Alignment.TopEnd) {
         Column(
             modifier = Modifier
                 .width(if (label == null) EMOJI_NAV_BUTTON_DP.dp else 72.dp)
                 .then(if (label == null) Modifier.height(NAV_BUTTON_DP.dp) else Modifier)
-                .clip(shape)
-                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                .clickable(onClick = onClick)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+                .semantics { role = Role.Button; this.selected = selected }
                 .padding(vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = if (label == null) Arrangement.Center else Arrangement.Top,
         ) {
-            Text(glyph, fontSize = if (label == null) 20.sp else 17.sp, lineHeight = if (label == null) 22.sp else 20.sp)
+            Text(glyph, fontSize = if (label == null) 20.sp else 17.sp, lineHeight = if (label == null) 22.sp else 20.sp, modifier = Modifier.emojiGlow(selected, neon))
             if (label != null) Text(
                 label,
                 fontSize = 10.sp,
                 lineHeight = 12.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

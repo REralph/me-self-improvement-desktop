@@ -4,8 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.a2desktop.logic.DoseState
+import com.example.a2desktop.logic.habitNeonOverride
 import com.example.a2desktop.model.Habit
 
 // Small controls shared by the Calendar's cards: the faded/solid shades of the marks on the month grid, a hover label,
@@ -64,29 +66,38 @@ internal fun Tip(text: String, content: @Composable () -> Unit) {
 }
 
 /**
- * A habit as only its emoji (its name appears when the pointer rests on it); filled in the habit's colour when recorded that day. [points] (2026-11-26) is what the habit is worth, shown as a small muted
- * tag UNDER the emoji: "+10" for a good habit, a red-tinted "−15" for a bad one, "0" for one that isn't scored; null shows nothing.
+ * A habit as only its emoji (its name is shown nowhere, 2026-12-24); recorded that day it has a neon outline in the colour of the emoji (2026-12-13: "the most of that colour surface" — see [emojiGlow]
+ * and [habitNeonOverride]). [points] (2026-11-26) is what the habit is worth, under the emoji: a green "+10" for a good habit, a red "−15" for a bad one, "0" for one that isn't scored; null shows nothing.
  */
 @Composable
-internal fun EmojiButton(habit: Habit, on: Boolean, enabled: Boolean, points: Int? = null, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
+internal fun EmojiButton(habit: Habit, on: Boolean, enabled: Boolean, points: Int? = null, footer: @Composable () -> Unit = {}, onClick: () -> Unit) {
+    val neon = habitNeonOverride(habit.name)?.let { Color(it) } ?: rememberEmojiColor(habit.emoji, habit.color)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Tip(habit.name) {
-            Box(
-                modifier = Modifier
-                    .size(EMOJI_BUTTON_DP.dp)
-                    .clip(shape)
-                    .background(if (on) habit.color.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.06f))
-                    .border(if (on) 1.5.dp else 0.dp, if (on) habit.color else Color.Transparent, shape)
-                    .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(habit.emoji, fontSize = 17.sp, lineHeight = 19.sp, modifier = Modifier.alpha(if (on) 1f else 0.75f))
-            }
+        Box(
+            modifier = Modifier
+                .size(EMOJI_BUTTON_DP.dp)
+                .emojiGlow(on, neon)
+                .then(if (enabled) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(habit.emoji, fontSize = EMOJI_BUTTON_SP.sp, lineHeight = (EMOJI_BUTTON_SP + 2).sp, modifier = Modifier.alpha(if (on) 1f else 0.7f))
         }
-        if (points != null) PointsTag(points)
+        if (points != null) HabitPointsTag(points)
+        footer()
     }
 }
+
+/** What a habit is worth: green for points earned, red for points lost. */
+@Composable
+internal fun HabitPointsTag(points: Int) {
+    Text(pointsText(points), style = MaterialTheme.typography.labelSmall, color = if (points < 0) OverColor else if (points == 0) MaterialTheme.colorScheme.onSurfaceVariant else HABIT_PLUS_GREEN, maxLines = 1, softWrap = false)
+}
+
+/** The green of a habit's points. */
+private val HABIT_PLUS_GREEN = Color(0xFF4ADE80)
+
+/** The size of the emoji of a [EmojiButton], in sp (a little bigger since it has no box round it). */
+internal const val EMOJI_BUTTON_SP = 19
 
 /**
  * A small pencil: opens the choices for the evening it sits on. It is a little smaller than the tick (so a week of rows stays short)

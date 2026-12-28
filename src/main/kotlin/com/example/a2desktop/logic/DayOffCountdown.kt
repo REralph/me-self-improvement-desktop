@@ -28,7 +28,7 @@ enum class CountdownKind {
 }
 
 /**
- * The day the Calendar marks for the 👾 countdown (the green ring and the 👾 in its corner): [target] unless that day has already gone (2026-12-01: the ring stayed round the 30th long after the day it counted to) — then
+ * The day the Calendar marks for the 👾 countdown (the 👾 in it and its purple light): [target] unless that day has already gone (2026-12-01: the ring of that time stayed round the 30th long after the day it counted to) — then
  * nothing is marked and the calendar is plain again. Today still counts.
  */
 fun liveDayOffTarget(target: LocalDate?, today: LocalDate): LocalDate? = target?.takeUnless { it.isBefore(today) }
@@ -87,33 +87,18 @@ fun dayOffCountdown(schedule: WorkSchedule, now: ZonedDateTime, at: LocalTime, p
     return DayOffCountdown.Counting(target, minutesUntil(now, target), todayIsOff = false, kind = CountdownKind.UNTIL_SUNDAY)
 }
 
-/** "4 hours 20 minutes", "1 hour", "20 minutes", "Now" — whole hours (not days) and minutes, as the panel shows them. */
-fun countdownText(minutesLeft: Long): String {
-    val minutes = minutesLeft.coerceAtLeast(0)
-    if (minutes == 0L) return "Now"
-    val h = minutes / 60
-    val m = minutes % 60
-    val hours = "$h ${if (h == 1L) "hour" else "hours"}"
-    val mins = "$m ${if (m == 1L) "minute" else "minutes"}"
-    return when {
-        h == 0L -> mins
-        m == 0L -> hours
-        else -> "$hours $mins"
-    }
-}
+/**
+ * The time left a countdown says (2026-12-06; it was whole hours and minutes, "1374 hours 49 minutes"): months, days, hours and minutes, the same words as the phone's — see TimeLeft.kt, the file both apps share.
+ * (The minutes are the countdown's own, rounded up, so the words reach nothing only when the moment itself arrives.)
+ */
+private fun DayOffCountdown.Counting.timeLeft(): TimeLeft = timeLeftTo(target, minutesLeft)
 
-/** The countdown as the small 👾 chip on the Habits card says it (2026-11-29): the whole hours and the minutes — "17h 05m", "42m", "now" — or "passed" for a picked moment that has gone by. */
+/**
+ * The countdown as the small 👾 chip on the Habits card says it: "1mo 26d 6h" a month or more away, "26d 6h 49m" a day or more, "17h 05m", "42m", "now" (2026-11-29 it was only hours and minutes, 2026-12-06 it
+ * gained days and months) — or "passed" for a picked moment that has gone by.
+ */
 fun dayOffChipText(state: DayOffCountdown): String = when (state) {
-    is DayOffCountdown.Counting -> {
-        val minutes = state.minutesLeft.coerceAtLeast(0)
-        val h = minutes / 60
-        val m = minutes % 60
-        when {
-            minutes == 0L -> "now"
-            h == 0L -> "${m}m"
-            else -> "${h}h ${"%02d".format(m)}m"
-        }
-    }
+    is DayOffCountdown.Counting -> timeLeftChip(state.timeLeft())
     is DayOffCountdown.PickedPassed -> "passed"
 }
 
@@ -127,9 +112,9 @@ fun automaticDayOff(schedule: WorkSchedule, now: ZonedDateTime, at: LocalTime): 
 private val longDay = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
 private val shortDay = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
 
-/** The big line of the panel: the time left, or (for a picked moment that has gone by) a short word on that. */
+/** The big line of the panel: the time left ("1 month 26 days 6 hours 49 minutes"), or (for a picked moment that has gone by) a short word on that. */
 fun dayOffHeadline(state: DayOffCountdown): String = when (state) {
-    is DayOffCountdown.Counting -> countdownText(state.minutesLeft)
+    is DayOffCountdown.Counting -> timeLeftWords(state.timeLeft())
     is DayOffCountdown.PickedPassed -> "That time has passed"
 }
 
@@ -142,14 +127,32 @@ fun dayOffDetail(state: DayOffCountdown): String = when (state) {
 /** Said under the countdown when today is already a day off: this is the next time off after it. */
 const val TODAY_IS_OFF_NOTE = "Today is a day off too — this counts to your next days off."
 
-/** Said under the countdown when there was no day off to count to, so it counts to Sunday. */
-const val UNTIL_SUNDAY_NOTE = "No day off found in the work times Mimi has, so this counts to Sunday."
-
-/** The small note under the countdown, if there is one for it. */
+/** The small note under the countdown, if there is one for it. (That there was no day off to count to is said by [dayOffSource] now, in the phone's own words.) */
 fun dayOffNote(state: DayOffCountdown): String? = when {
-    state is DayOffCountdown.Counting && state.kind == CountdownKind.UNTIL_SUNDAY -> UNTIL_SUNDAY_NOTE
     state is DayOffCountdown.Counting && state.todayIsOff -> TODAY_IS_OFF_NOTE
     else -> null
+}
+
+/** What the countdown is counting to, when the work times give no day off to count to. */
+const val UNTIL_SUNDAY_SOURCE = "No days off found in your work times, so counting to Sunday"
+
+/** What the countdown counts to when nothing is picked and the work times give a day off. */
+const val NEXT_DAYS_OFF_SOURCE = "Your next days off, from your work times"
+
+/** What the countdown counts to when a date was picked by hand. */
+const val PICKED_DATE_SOURCE = "The date you picked"
+
+/**
+ * Where the date being counted to came from, in the words of the phone's card (2026-12-01: "the emoji on the phone is there but it's not on the PC" — the phone's card opens with a line that starts with the 👾 and
+ * says this; the card here shows it the same way). The phone keeps the same three sentences in its own `dayOffCountdownUi`; a moment picked by hand that has gone by is still "the date you picked".
+ */
+fun dayOffSource(state: DayOffCountdown): String = when (state) {
+    is DayOffCountdown.Counting -> when (state.kind) {
+        CountdownKind.NEXT_DAYS_OFF -> NEXT_DAYS_OFF_SOURCE
+        CountdownKind.UNTIL_SUNDAY -> UNTIL_SUNDAY_SOURCE
+        CountdownKind.PICKED_DATE -> PICKED_DATE_SOURCE
+    }
+    is DayOffCountdown.PickedPassed -> PICKED_DATE_SOURCE
 }
 
 /** "08:30" — how a time is shown and kept in its file. */

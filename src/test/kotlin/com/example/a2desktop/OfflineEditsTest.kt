@@ -481,7 +481,7 @@ class OfflineEditsTest {
         r.phone.online = false; r.link.syncNow()
         r.link.setHabit(day, gym.id, logged = true)
         assertTrue(gym.id in r.store.logs[day].orEmpty())
-        assertEquals(listOf("Record Gym"), r.link.pendingLabels)
+        assertEquals(listOf("Record 🏋️"), r.link.pendingLabels)
         r.phone.online = true; r.link.syncNow()
         assertEquals(listOf("/v1/habit"), r.sentPaths())
         assertTrue(day.toEpochDay() in r.phone.habitDays.getValue(gym.id))

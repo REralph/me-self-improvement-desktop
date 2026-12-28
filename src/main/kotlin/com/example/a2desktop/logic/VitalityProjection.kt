@@ -76,6 +76,7 @@ private fun changeLabel(move: PointMove): String = when (move.kind) {
     MoveKind.VITAMIN -> "💊 ${move.label}"
     MoveKind.SKIN -> "🧴 ${move.label}"
     MoveKind.CHORE -> "🔁 ${move.label}"
+    MoveKind.GOOD_HABIT, MoveKind.BAD_HABIT -> habitFace(move.label)
     else -> move.label
 }
 
@@ -92,7 +93,10 @@ fun projectWeek(days: List<DayVitality>, limit: Int = 3): WeekProjection? {
     if (picks.isEmpty()) return null
     val gain = (picks.sumOf { it.points }.toDouble() / scored).roundToInt()
     if (gain <= 0) return null
-    val average = (now + gain).coerceAtMost(100)
+    // Putting misses right can't lift a day past 100 and what went on top of it.
+    val onTop = week.filter { it.hasRecord }.map { it.onTop }.average().roundToInt()
+    val average = (now + gain).coerceAtMost(DAY_POINTS + onTop)
+    if (average <= now) return null
     return WeekProjection(
         band = VitalityBand.of(average),
         average = average,

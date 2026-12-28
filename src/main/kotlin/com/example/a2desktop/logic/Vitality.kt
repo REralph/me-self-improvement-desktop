@@ -6,7 +6,7 @@ import kotlin.math.roundToInt
 
 // The Vitality card (2026-11-25): a companion emoji whose mood follows how many of the day's vitamins were taken, hurt by bad habits and charged up by a gym
 // session, and a 60-day record of it — one square a day, blue when the day was (nearly) complete. Everything here is a plain function of plain values, so the
-// rules can be read, and tested, without any screen. It is a personal motivator, not a medical measure: the numbers are Mimi's own scoring, not a health score.
+// rules can be read, and tested, without any screen. It is a personal motivator, not a medical measure: the numbers are ME's own scoring, not a health score.
 
 /** How many days of squares the record shows, ending today. */
 const val VITALITY_DAYS = 60
@@ -21,13 +21,17 @@ const val BAD_HABIT_DAMAGE = 15
 const val MAX_HABIT_POINTS = 30
 
 /**
- * What a habit logged on a day is worth: a bad habit costs [override] points (the usual [BAD_HABIT_DAMAGE] until the user changes it) so its value is negative; a good habit earns [override] points (nothing until the user
- * gives it some). 0 means the habit isn't scored.
+ * What a habit logged on a day is worth: a bad habit costs [override] points (the usual [BAD_HABIT_DAMAGE] until the user changes it) so its value is negative; a good habit earns [override] points (its [goodDefault] —
+ * [GOOD_HABIT_POINTS] for one that looks healthy, nothing for any other — until the user gives it some). 0 means the habit isn't scored.
  */
-fun habitPointsOf(bad: Boolean, override: Int?): Int = if (bad) -(override ?: BAD_HABIT_DAMAGE).coerceIn(0, MAX_HABIT_POINTS) else (override ?: 0).coerceIn(0, MAX_HABIT_POINTS)
+fun habitPointsOf(bad: Boolean, override: Int?, goodDefault: Int = 0): Int =
+    if (bad) -(override ?: BAD_HABIT_DAMAGE).coerceIn(0, MAX_HABIT_POINTS) else (override ?: goodDefault).coerceIn(0, MAX_HABIT_POINTS)
 
 /** What a gym session on a day gives back to that day's score (never above 100): the "power-up". */
 const val GYM_POWER_UP = 10
+
+/** What a habit that looks healthy (the gym, a run, reading ...) earns each time, until the user gives it points of its own (the phone's rule, the PC's too since 2026-12-25). */
+const val GOOD_HABIT_POINTS = 10
 
 /** A day scoring at least this is a "blue day" — the thing to get as many of as possible in the 60. */
 const val BLUE_DAY_SCORE = 90
@@ -74,8 +78,17 @@ data class DayVitality(
     /** What the bad habits took off this day, as a positive number. */
     val habitCost: Int get() = badHabits.sumOf { -(habitPoints[it] ?: -BAD_HABIT_DAMAGE) }.coerceAtLeast(0)
 
-    /** What was earned on top of the day's 100 shares: the good habits, a gym day, the repeating things done and the bonus things. */
-    val extrasEarned: Int get() = goodHabits.sumOf { habitPoints[it] ?: 0 } + (if (gym) gymPoints else 0) + choreBonus + BONUS_POINTS * bonus.size
+    /** Earned within the day's 100, beside the shares: the other good habits, the repeating things done and the bonus things. */
+    val within: Int get() = goodHabits.filterNot(::countsOnTop).sumOf { habitPoints[it] ?: 0 } + choreBonus + BONUS_POINTS * bonus.size
+
+    /** Earned on top of the day's 100 (2026-12-25): a gym day, meditating and stretching (the gym habit isn't counted again beside a saved workout). */
+    val onTop: Int get() = (if (gym) gymPoints else 0) + goodHabits.filter { countsOnTop(it) && !(gym && isGymHabit(it)) }.sumOf { habitPoints[it] ?: 0 }
+
+    /** What was earned beside the day's 100 shares, within it and on top of it. */
+    val extrasEarned: Int get() = within + onTop
+
+    /** The day's total from its [shares]: with what else was earned within the 100, less the bad habits, kept to 100 — and then what goes on top. */
+    internal fun total(shares: Int): Int = (minOf(DAY_POINTS, shares + within - habitCost) + onTop).coerceAtLeast(0)
 
     /** How many doses were on the plan that day. */
     val due: Int get() = taken.size + missed.size + pending.size
@@ -113,7 +126,7 @@ data class DayVitality(
 
     /** The day's score, 0 to 100: the points earned (see [pointShares]), less [BAD_HABIT_DAMAGE] for each bad habit, plus [GYM_POWER_UP] for a gym day. Null for a day with no record. */
     val score: Int?
-        get() = if (!hasRecord) null else (earnedOptimistic + habitDelta + (if (gym) gymPoints else 0) + choreBonus + BONUS_POINTS * bonus.size).coerceIn(0, 100)
+        get() = if (!hasRecord) null else total(earnedOptimistic)
 
     /** Whether it is a blue day ([BLUE_DAY_SCORE] or more). */
     val isBlue: Boolean get() = (score ?: -1) >= BLUE_DAY_SCORE
@@ -191,8 +204,8 @@ fun blueRun(days: List<DayVitality>): Int = days.asReversed().takeWhile { it.isB
 /** How many of the last [VITALITY_RECENT_DAYS] days had a gym session — the power-ups. */
 fun powerUps(days: List<DayVitality>): Int = days.takeLast(VITALITY_RECENT_DAYS).count { it.gym }
 
-/** How many bad habits were logged in the last [VITALITY_RECENT_DAYS] days — the damage. */
-fun damage(days: List<DayVitality>): Int = days.takeLast(VITALITY_RECENT_DAYS).sumOf { it.badHabits.size }
+/** How many bad habits that cost points were logged in the last [VITALITY_RECENT_DAYS] days — the damage (one after its break costs nothing). */
+fun damage(days: List<DayVitality>): Int = days.takeLast(VITALITY_RECENT_DAYS).sumOf { day -> day.badHabits.count { (day.habitPoints[it] ?: -BAD_HABIT_DAMAGE) < 0 } }
 
 /** The doses missed most often over [days], most first (ties by name): "Zinc" 6 times, ... — at most [limit] of them. */
 fun mostSkipped(days: List<DayVitality>, limit: Int = 3): List<Pair<String, Int>> =
@@ -200,9 +213,25 @@ fun mostSkipped(days: List<DayVitality>, limit: Int = 3): List<Pair<String, Int>
         .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
         .take(limit).map { it.key to it.value }
 
-/** The habits that count as bad when the user hasn't chosen: the ones that break the streak habit's streak (the phone's own "this breaks it" link). */
+/** The first letters of the words a habit's name starts with when it is plainly a bad one (the private ones are in PrivateHabits.kt) or a good one (the gym, a run, reading ...) — the phone's lists. */
+private val BAD_NAME_STARTS = PRIVATE_BAD_STARTS + listOf("drink", "alcohol", "smok", "vape", "cigar", "gambl", "junk", "takeaway", "doom")
+private val GOOD_NAME_STARTS = listOf("gym", "workout", "exercis", "run", "walk", "swim", "yoga", "stretch", "meditat", "read", "cycl", "hik")
+
+/** Whether the habit's name says it is a good one — the gym, a run, a walk, reading. */
+fun looksGood(name: String): Boolean = habitMatches(name, GOOD_NAME_STARTS)
+
+/** Whether the habit's name says it is a bad one, unless it also says it is a good one. */
+fun looksBad(name: String): Boolean = !looksGood(name) && habitMatches(name, BAD_NAME_STARTS)
+
+/**
+ * The habits that count as bad when the user hasn't chosen: the ones that break the streak habit's streak (the phone's own "this breaks it" link) and the ones whose name says so (the ⚙ on the card changes any of
+ * them). A habit that looks good is never one.
+ */
 fun defaultBadHabitIds(habits: List<Habit>): Set<Long> =
-    habits.filter { !it.isStreak && it.breaksStreakOfHabitId != null }.map { it.id }.toSet()
+    habits.filter { !it.isStreak && !looksGood(it.name) && (it.breaksStreakOfHabitId != null || looksBad(it.name)) }.map { it.id }.toSet()
+
+/** What a good habit earns before the user gives it points of its own: [GOOD_HABIT_POINTS] when its name says it is a healthy one, nothing for any other. */
+fun defaultGoodPoints(habit: Habit): Int = if (looksGood(habit.name)) GOOD_HABIT_POINTS else 0
 
 /** The doses of a day as [DoseOutcome]s: the built-in tablets that are on the plan that day, then what was added with +. */
 fun outcomesOf(entries: List<VitaminEntry>, added: List<Pair<CustomDose, DoseState>>): List<DoseOutcome> =
@@ -275,9 +304,9 @@ fun describeDay(day: DayVitality, today: LocalDate): List<String> {
     if (day.excused.isNotEmpty()) lines += "Excused: " + day.excused.entries.joinToString(", ") { (name, n) -> "$name (free miss $n of $FREE_MISSES)" }
     if (day.badHabits.isNotEmpty()) {
         val costs = day.badHabits.map { -(day.habitPoints[it] ?: -BAD_HABIT_DAMAGE) }
-        lines += "Bad habits: " + if (costs.all { it == BAD_HABIT_DAMAGE }) day.badHabits.joinToString(", ") + " (−$BAD_HABIT_DAMAGE each)" else day.badHabits.indices.joinToString(", ") { "${day.badHabits[it]} (−${costs[it]})" }
+        lines += "Bad habits: " + if (costs.all { it == BAD_HABIT_DAMAGE }) day.badHabits.joinToString(", ") { habitFace(it) } + " (−$BAD_HABIT_DAMAGE each)" else day.badHabits.indices.joinToString(", ") { "${habitFace(day.badHabits[it])} (${if (costs[it] == 0) "0" else "−${costs[it]}"})" }
     }
-    if (day.goodHabits.isNotEmpty()) lines += "Good habits: " + day.goodHabits.joinToString(", ") { "$it (+${day.habitPoints[it] ?: 0})" }
+    if (day.goodHabits.isNotEmpty()) lines += "Good habits: " + day.goodHabits.joinToString(", ") { "${habitFace(it)} (+${day.habitPoints[it] ?: 0})" }
     if (day.gym) lines += "⚡ Power-up: gym (+${day.gymPoints})"
     if (day.choreBonus > 0) lines += "🔁 Repeating things done: +${day.choreBonus}"
     day.bonus.forEach { lines += "⭐ $it · bonus +$BONUS_POINTS" }

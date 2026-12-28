@@ -38,7 +38,7 @@ fun NoDataPage(page: Page, link: LinkController, onOpenPhonePage: () -> Unit) {
             if (link.pairing == null) {
                 Text(
                     "This app hasn't been connected to your phone yet, so there is nothing to show. " +
-                        "Nothing here is ever made up — everything on these pages comes from the Mimi app on your phone.",
+                        "Nothing here is ever made up — everything on these pages comes from the ME app on your phone.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 10.dp, bottom = 22.dp),
@@ -47,7 +47,7 @@ fun NoDataPage(page: Page, link: LinkController, onOpenPhonePage: () -> Unit) {
             } else {
                 Text(
                     if (link.syncing) "Getting your phone's data…"
-                    else "The phone hasn't sent its data yet. This app keeps trying by itself. Check the phone is on the same Wi-Fi and Desktop link is on (in the Mimi app: ☰ → Desktop link), or press Sync now.",
+                    else "The phone hasn't sent its data yet. This app keeps trying by itself. Check the phone is on the same Wi-Fi and Desktop link is on (in the ME app: ☰ → Desktop link), or press Sync now.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 10.dp),

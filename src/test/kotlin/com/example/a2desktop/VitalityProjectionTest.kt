@@ -86,7 +86,7 @@ class VitalityProjectionTest {
         val projection = assertNotNull(projectWeek(week))
         assertTrue(projection.changes.isNotEmpty() && projection.changes.size <= 3)
         assertTrue(projection.changes.any { it.kind == ChangeKind.START && it.label.contains("Zinc") }, projection.changes.toString())
-        assertTrue(projection.changes.any { it.kind == ChangeKind.STOP && it.label.contains("Sweets") }, projection.changes.toString())
+        assertTrue(projection.changes.any { it.kind == ChangeKind.STOP && it.label.contains("🍬") }, projection.changes.toString())
         assertTrue(projection.average > 0 && projection.gainPerDay > 0 && projection.average <= 100)
         assertTrue(projection.changes.zipWithNext().all { (a, b) -> a.points >= b.points }, "biggest first")
     }

@@ -1,5 +1,6 @@
 package com.example.a2desktop
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
@@ -12,6 +13,7 @@ import com.example.a2desktop.link.LinkResult
 import com.example.a2desktop.link.LinkStorage
 import com.example.a2desktop.link.SnapshotSource
 import com.example.a2desktop.theme.A2Theme
+import com.example.a2desktop.ui.DevMode
 import com.example.a2desktop.ui.A2App
 import com.example.a2desktop.ui.LEFT_COLUMN_DP
 import com.example.a2desktop.ui.Page
@@ -59,18 +61,34 @@ class VitaminMarksUiTest {
         }
     }
 
-    // The month grid at 1360 x 860: it starts 116 px in and 116 px down and ends at 836 (the page margin), with 7 columns and 6 rows 6 px apart.
-    // The grid is the middle of three columns: 24 + LEFT_COLUMN_DP (Skin care, Supplements) + 24 in, and 24 + 410 (Habits, Tasks) + 24 from the right edge;
-    // it starts 180 down (under the 64 px top bar and the month's heading) and ends 24 above the bottom.
+    // The month grid at 1360 x 860: 7 columns and 6 rows 6 px apart, in the middle of three columns (24 + LEFT_COLUMN_DP in, and 410 and the gaps from the right edge). How far down it starts and ends is read
+    // from the page itself (PC1.2.1), since the header above it can change height.
+    private val grid: Rect by lazy {
+        val store = DesktopStore(today).also { it.loadSampleData() }
+        val link = LinkController(store, LinkStorage(Files.createTempDirectory("a2-vm").toFile()), object : SnapshotSource {
+            override fun fetch(address: LinkAddress, pairingKey: String) = LinkResult.Failed("no phone in tests")
+        }, CoroutineScope(Job()), Dispatchers.Unconfined)
+        val dev = DevMode().also { it.enabled = true }
+        val scene = ImageComposeScene(width = width, height = height, density = Density(1f)) {
+            A2Theme { A2App(store, link, Page.CALENDAR, skinCare = SkinCareStore(null), dev = dev) }
+        }
+        try {
+            var time = 0L
+            repeat(6) { time += 50_000_000; scene.render(time) }
+            dev.groups.getValue("1.2.1").bounds
+        } finally {
+            scene.close()
+        }
+    }
     private val cellWidth = ((width - 24 - LEFT_COLUMN_DP - 24 - 24 - 410 - 24) - 6 * 6) / 7f
-    private val cellHeight = ((height - 24f) - 180f - 5 * 6f) / 6f
+    private val cellHeight get() = (grid.height - 5 * 6f) / 6f
     private fun cellLeft(date: LocalDate) = gridLeft + (date.toEpochDay() - gridStart.toEpochDay()).toInt().mod(7) * (cellWidth + 6f)
-    private fun cellTop(date: LocalDate) = 180f + ((date.toEpochDay() - gridStart.toEpochDay()).toInt() / 7) * (cellHeight + 6f)
+    private fun cellTop(date: LocalDate) = grid.top + ((date.toEpochDay() - gridStart.toEpochDay()).toInt() / 7) * (cellHeight + 6f)
 
     private val gridLeft = 24 + LEFT_COLUMN_DP + 24 // the middle column: the Skin care and Supplements cards (where the ticks are) are to its left
     private val gridRight = 902
-    private val gridTop = 180
-    private val gridBottom = 836
+    private val gridTop get() = grid.top.toInt()
+    private val gridBottom get() = grid.bottom.toInt()
 
     private fun brightness(c: Int) = maxOf((c shr 16) and 0xFF, (c shr 8) and 0xFF, c and 0xFF)
 
@@ -104,8 +122,8 @@ class VitaminMarksUiTest {
     @Test fun aPastZincDayShowsAMarkByDefaultBecauseUntouchedMeansTaken() {
         val monday = LocalDate.of(2026, 10, 12)
         val untouched = render()
-        // The mark sits just above the habit dots in the lower left: untouched, it is already there (presumed taken).
-        val chipBottom = cellTop(monday) + cellHeight - 23f
+        // The mark sits in the lower left corner (where the habit dots were until 2026-12-08): untouched, it is already there (presumed taken).
+        val chipBottom = cellTop(monday) + cellHeight - 7f
         val xs = cellLeft(monday).toInt() + 7 until cellLeft(monday).toInt() + 30
         val ys = (chipBottom - 14f).toInt() until chipBottom.toInt()
         val brightest = xs.flatMap { x -> ys.map { y -> brightness(untouched.getColor(x, y)) } }.max()

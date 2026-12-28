@@ -1,4 +1,4 @@
-# Builds a standalone Mimi (no Gradle, no console needed to run it), installs it for the
+# Builds a standalone ME (no Gradle, no console needed to run it), installs it for the
 # current user, and puts shortcuts on the Desktop and in the Start menu. Run it again any time to
 # update: it replaces the installed copy and keeps the shortcuts. Your pairing and phone data
 # (%APPDATA%\a2-desktop) are never touched.
@@ -9,8 +9,9 @@ param([switch]$NoBuild)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$appName = 'Mimi'
-$oldName = 'a2 Desktop' # what the app was called before it became Mimi: cleaned up below
+$appName = 'ME' # the program's own name (its folder and .exe): kept, so the phone link's firewall rule and Start with Windows carry on
+$linkName = 'ME' # what it is called on screen and on the shortcuts (2026-12-13)
+$oldName = 'a2 Desktop' # what the app was called before it became ME: cleaned up below
 $installDir = Join-Path $env:LOCALAPPDATA "Programs\$appName"
 $built = Join-Path $root "build\compose\binaries\main\app\$appName"
 
@@ -53,19 +54,26 @@ if ($running) {
 
 Write-Host "Installing to $installDir ..."
 New-Item -ItemType Directory -Force -Path $installDir | Out-Null
+# The last install's start-up caches are read-only and belong to the old copy: cleared first (new ones are made below).
+Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $installDir 'app\mimi.jsa'), (Join-Path $installDir 'runtime\bin\server\classes.jsa')
 robocopy $built $installDir /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "Copying the files failed (robocopy exit code $LASTEXITCODE)." }
 
 $exe = Join-Path $installDir "$appName.exe"
 $shell = New-Object -ComObject WScript.Shell
 foreach ($folder in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) {
-    $link = $shell.CreateShortcut((Join-Path $folder "$appName.lnk"))
+    $link = $shell.CreateShortcut((Join-Path $folder "$linkName.lnk"))
     $link.TargetPath = $exe
     $link.WorkingDirectory = $installDir
     $link.IconLocation = "$exe,0"
-    $link.Description = 'Desktop companion to the Mimi phone app'
+    $link.Description = 'Desktop companion to the ME phone app'
     $link.Save()
     Write-Host "Shortcut: $($link.FullName)"
+    # The shortcut under the old name goes, when it is this app's (so there aren't two).
+    $previous = Join-Path $folder "$appName.lnk"
+    if ((Test-Path $previous) -and ($shell.CreateShortcut($previous).TargetPath -eq $exe)) { Remove-Item -Force $previous; Write-Host "Removed the old shortcut $previous" }
 }
-Write-Host "Done. Open '$appName' from your Desktop."
+Write-Host "Getting $appName ready to start quickly (about 15 seconds)..."
+& (Join-Path $PSScriptRoot 'class-cache.ps1') -InstallDir $installDir
+Write-Host "Done. Open '$linkName' from your Desktop."
 $global:LASTEXITCODE = 0

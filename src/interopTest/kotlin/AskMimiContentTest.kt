@@ -31,7 +31,7 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 
 /**
- * The phone's Ask Mimi page — the phone's own file (ui/voice/AskMimiContent.kt), compiled here and drawn at phone width (360) with real touches: what it shows
+ * The phone's Ask ME page — the phone's own file (ui/voice/AskMimiContent.kt), compiled here and drawn at phone width (360) with real touches: what it shows
  * while idle, listening (with the words heard so far) and with an answer (and Undo only when something was ticked), and that the microphone, the sound switch,
  * a suggestion and Undo each report their press. Pictures are saved in build/test-shots.
  */

@@ -14,6 +14,7 @@ import com.example.a2desktop.logic.ScoreMove
 import com.example.a2desktop.logic.coachLine
 import com.example.a2desktop.logic.dayVitality
 import com.example.a2desktop.logic.describeDay
+import com.example.a2desktop.logic.GOOD_HABIT_POINTS
 import com.example.a2desktop.logic.habitPointsOf
 import com.example.a2desktop.logic.scoreMove
 import com.example.a2desktop.logic.weekTrend
@@ -71,10 +72,10 @@ class HabitPointsTest {
 
     @Test fun theDaysDescriptionNamesEachHabitWithItsPoints() {
         val usual = describeDay(day(bad = listOf("🍕 Takeaway")), today)
-        assertTrue("Bad habits: 🍕 Takeaway (−$BAD_HABIT_DAMAGE each)" in usual, usual.toString())
+        assertTrue("Bad habits: 🍕 (−$BAD_HABIT_DAMAGE each)" in usual, usual.toString())
         val custom = describeDay(day(bad = listOf("🍕 Takeaway", "🌙 Late night"), good = listOf("📖 Reading"), pts = mapOf("🍕 Takeaway" to -20, "🌙 Late night" to -5, "📖 Reading" to 7)), today)
-        assertTrue("Bad habits: 🍕 Takeaway (−20), 🌙 Late night (−5)" in custom, custom.toString())
-        assertTrue("Good habits: 📖 Reading (+7)" in custom, custom.toString())
+        assertTrue("Bad habits: 🍕 (−20), 🌙 (−5)" in custom, custom.toString())
+        assertTrue("Good habits: 📖 (+7)" in custom, custom.toString())
     }
 
     // ---- what is kept ----
@@ -91,7 +92,7 @@ class HabitPointsTest {
         val f = File(Files.createTempDirectory("a2-habit-points").toFile(), "vitality.json")
         val store = VitalityStore(f)
         val habits = habitsWithBreaker()
-        assertEquals(0, store.habitPoints(reading, habits), "a good habit starts unscored")
+        assertEquals(GOOD_HABIT_POINTS, store.habitPoints(reading, habits), "a healthy habit starts at the usual +10, as on the phone")
         assertEquals(-BAD_HABIT_DAMAGE, store.habitPoints(takeaway, habits), "a habit that breaks the streak starts at the usual cost")
         store.setHabitPoints(reading, 6, habits)
         assertEquals(6, store.habitPoints(reading, habits))
@@ -121,7 +122,9 @@ class HabitPointsTest {
         assertEquals(0, store.habitPoints(takeaway, habits), "0: not scored")
         assertTrue(store.isBad(takeaway, habits), "…and it is still a bad habit, so + from here makes it good")
         store.setHabitPoints(reading, 0, habits)
-        assertTrue(store.habitMagnitudes[reading.id] == null, "a good habit at 0 is the usual: nothing stored")
+        assertEquals(0, store.habitPoints(reading, habits), "0: not scored")
+        store.setHabitPoints(reading, GOOD_HABIT_POINTS, habits)
+        assertTrue(store.habitMagnitudes[reading.id] == null, "a healthy habit at its usual +10: nothing stored")
     }
 
     @Test fun useTheDefaultPutsEveryHabitBack() {
@@ -130,7 +133,7 @@ class HabitPointsTest {
         store.setHabitPoints(reading, 6, habits)
         store.setHabitPoints(takeaway, -3, habits)
         store.useDefault()
-        assertEquals(0, store.habitPoints(reading, habits))
+        assertEquals(GOOD_HABIT_POINTS, store.habitPoints(reading, habits))
         assertEquals(-BAD_HABIT_DAMAGE, store.habitPoints(takeaway, habits))
         assertNull(store.chosen)
     }

@@ -25,10 +25,8 @@ import com.example.a2desktop.logic.openSlot
 import com.example.a2desktop.theme.A2Theme
 import com.example.a2desktop.ui.DevMode
 import com.example.a2desktop.ui.LocalDevMode
-import com.example.a2desktop.ui.SKIN_PAST_ALPHA
 import com.example.a2desktop.ui.SkinCareCard
 import com.example.a2desktop.ui.VitaminsCard
-import com.example.a2desktop.ui.skinRowLook
 import java.io.File
 import java.nio.file.Files
 import java.time.LocalDate
@@ -36,7 +34,6 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -44,7 +41,8 @@ import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 
 /**
- * The minimised Skin care and Supplements cards (they always start minimised; the arrow opens them up): which part of the day the supplements row shows, the real cards drawn and pressed, and the ✓ drawing itself in.
+ * The minimised Supplements card (it starts minimised; the arrow opens it up) and the Skin care card, which is one size since 2026-12-13: which part of the day the supplements row shows, the real cards drawn and pressed,
+ * and the ✓ drawing itself in.
  */
 class MinimisedCardsTest {
     private val today = LocalDate.of(2026, 10, 15) // a Thursday
@@ -89,18 +87,6 @@ class MinimisedCardsTest {
     @Test fun theTrainingDosesComeLastAndOnlyWhenTheEarlierPartsAreDone() {
         val doses = listOf(d(Slot.MORNING, DoseState.TAKEN), d(Slot.EVENING, DoseState.TAKEN), d(Slot.TRAINING, DoseState.PLANNED))
         assertEquals(Slot.TRAINING, openSlot(doses))
-    }
-
-    // ---- the rows of the skin care card ----
-
-    @Test fun theEveningsEitherSideOfTonightAreTinyWhenMinimisedAndTonightIsNot() {
-        val tiny = skinRowLook(past = true, tiny = true)
-        val normal = skinRowLook(past = false)
-        val small = skinRowLook(past = true)
-        assertEquals(SKIN_PAST_ALPHA, tiny.alpha)
-        assertTrue(tiny.chip < small.chip && small.chip < normal.chip, "tiny < small < normal: ${tiny.chip}, ${small.chip}, ${normal.chip}")
-        assertTrue(tiny.verticalPadding < normal.verticalPadding && tiny.tick < normal.tick)
-        assertEquals(1f, normal.alpha)
     }
 
     // ---- the real cards ----
@@ -207,36 +193,28 @@ class MinimisedCardsTest {
         return SkinCareStore(file)
     }
 
-    @Test fun theSkinCareCardStartsAsLastNightTonightAndTomorrowAndTheArrowOpensTheTwoAndTwo() {
+    @Test fun theSkinCareCardIsTheSameWheelMinimisedOrNotWithNoArrowToOpenIt() {
         val skin = skinStore()
         val r = rig { SkinCareCard(skin, WorkSchedule.EMPTY, SeasonalUv, today, today) }
         try {
-            (1..3).forEach { assertNotNull(r.where("1.5.7.$it"), "a pencil on row $it: last night, tonight, tomorrow") }
-            assertNull(r.where("1.5.7.4"), "and no fourth row while minimised")
-            assertNotNull(r.where("1.5.13"), "the arrow")
+            assertNotNull(r.where("1.5.7.2"), "tonight's row")
+            assertNotNull(r.where("1.5.19"), "the next evening under it")
+            assertNull(r.where("1.5.7.1"), "no other row has its own pencil")
+            assertNull(r.where("1.5.13"), "and there is no arrow to open more")
             r.shot("skincare_minimised")
-            r.click(r.at("1.5.13").center)
-            r.frames(4)
-            (1..5).forEach { assertNotNull(r.where("1.5.7.$it"), "a pencil on row $it when opened up") }
-            assertNull(r.where("1.5.7.6"))
-            r.click(r.at("1.5.13").center)
-            r.frames(4)
-            assertNull(r.where("1.5.7.4"), "folded down again")
         } finally {
             r.scene.close()
         }
     }
 
-    @Test fun tonightKeepsItsTickWhenMinimisedAndTheRowsEitherSideAreSmaller() {
+    @Test fun tonightKeepsItsTickWhenMinimised() {
         val skin = skinStore()
         val r = rig { SkinCareCard(skin, WorkSchedule.EMPTY, SeasonalUv, today, today) }
         try {
-            val last = r.at("1.5.7.1")
-            val tonight = r.at("1.5.7.2")
-            val tomorrow = r.at("1.5.7.3")
-            assertTrue(tonight.top > last.bottom - 1f && tomorrow.top > tonight.bottom - 1f, "in order down the card")
+            val pencil = r.at("1.5.7.2")
+            val tomorrow = r.at("1.5.19")
+            assertTrue(tomorrow.top > pencil.bottom - 1f, "the next evening is under it")
             assertNotNull(r.where("1.5.5"), "tonight can be ticked")
-            assertFalse(r.where("1.5.5") == null)
         } finally {
             r.scene.close()
         }

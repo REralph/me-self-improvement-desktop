@@ -19,6 +19,7 @@ import com.example.a2desktop.link.StoredPairing
 import com.example.a2desktop.theme.A2Theme
 import com.example.a2desktop.ui.A2App
 import com.example.a2desktop.ui.DevMode
+import com.example.a2desktop.ui.LIGHT_MOVE_MS
 import com.example.a2desktop.ui.Page
 import com.example.a2desktop.ui.SELECT_MS
 import com.example.a2desktop.ui.glowInwardFraction
@@ -167,7 +168,7 @@ class SelectedDayUiTest {
                 val beside = r.cell(oct21.plusDays(2)) // the same row, two columns on: not selected, for comparison
                 val before = r.bitmap()
                 r.click(cell.center)
-                r.frames(8) // 0.4 seconds: the rise (a quarter of a second) is over
+                r.frames(14) // 0.7 seconds: the light has got there and the box is up
                 val after = r.bitmap()
                 save("selected_day_risen", after, Rect(cell.left - 60f, cell.top - 40f, cell.right + 60f, cell.bottom + 50f))
                 save("selected_day_before", before, Rect(cell.left - 60f, cell.top - 40f, cell.right + 60f, cell.bottom + 50f))
@@ -195,7 +196,7 @@ class SelectedDayUiTest {
                 val gapAboveBeside = after.brightness(beside.center.x, beside.top - 4.5f)
                 assertTrue(kotlin.math.abs(gapAbove - gapAboveBeside) <= 6, "and none above it ($gapAbove against $gapAboveBeside)")
 
-                // 4. Not today's look: no hard white line round the edge of the box (that is today's).
+                // 4. No hard white line round the edge of the box.
                 val edge = after.getColor((cell.left + cell.width / 2f).toInt(), (cell.top + 1f).toInt())
                 assertTrue(minOf(edge.ch(16), edge.ch(8), edge.ch(0)) < 150, "no hard white line round the selected box (red ${edge.ch(16)}, green ${edge.ch(8)}, blue ${edge.ch(0)})")
             } finally {
@@ -210,7 +211,7 @@ class SelectedDayUiTest {
             try {
                 val cell = r.cell(oct21)
                 r.click(cell.center)
-                r.frames(8)
+                r.frames(14) // 0.7 seconds: the light has got there and the box is up
                 val after = r.bitmap()
                 val reach = selectReachDp(6f)
                 assertTrue(reach <= 2.2f, "the most it may reach beyond its place is about a third of the 6 dp between the cells: $reach")
@@ -235,22 +236,24 @@ class SelectedDayUiTest {
         }
     }
 
-    @Test fun theLightComesUpInsideTheBoxAndGrowsBrighterAsItRisesAndTheRiseIsQuick() {
+    @Test fun theLightGetsToThePressedDayAndItsBoxComesUpQuicklyAsItArrives() {
+        // 2026-12-09: the light does not just come on in the box pressed, it travels there from today (DayLight.kt), so the box lights and rises as the light gets to it.
         withEffect("on") {
             val r = rig()
             try {
                 val cell = r.cell(oct21)
+                // The box's top edge tells whether it has risen. (A press leaves its own brief highlight inside the box, so brightness there says nothing about the travelling light.)
+                fun top() = assertNotNull(r.bitmap().edgeAlongColumn(cell.center.x, cell.top - 4.5f, +1), "the top edge of the box")
+                val before = top()
                 r.click(cell.center)
-                val spot = Offset(cell.center.x, cell.bottom - 4f)
-                r.frames(1, 40_000_000)
-                val atStart = r.bitmap().brightness(spot.x, spot.y)
-                r.frames(2, 30_000_000) // about 100 ms in: on its way
-                val early = r.bitmap().brightness(spot.x, spot.y)
-                r.frames(8) // 0.5 seconds in all
-                val risen = r.bitmap().brightness(spot.x, spot.y)
-                assertTrue(early > atStart, "the light has begun to come up ($atStart -> $early)")
-                assertTrue(risen > early + 4, "and is brighter once it has risen ($early -> $risen)")
-                assertTrue(SELECT_MS in 150..400, "the rise is quick, a normal speed (about a quarter of a second), not slow: $SELECT_MS ms")
+                r.scene.sendPointerEvent(PointerEventType.Move, Offset(2f, 2f)) // the pointer goes away
+                r.frames(2) // the light has only just set off
+                val onItsWay = top()
+                r.frames(14) // and it has landed
+                val risen = top()
+                assertEquals(before, onItsWay, "the box waits for the light")
+                assertTrue(risen < before, "and rises once it is there (its top edge: $before -> $risen)")
+                assertTrue(SELECT_MS in 150..400 && LIGHT_MOVE_MS in 300..800, "quick, not slow: $SELECT_MS ms to rise, $LIGHT_MOVE_MS ms to get there")
                 assertTrue(glowInwardFraction(0f) < glowInwardFraction(1f) && glowRiseFraction(0f) < glowRiseFraction(1f), "the light comes further in, and higher up, as the box rises")
             } finally {
                 r.scene.close()
@@ -265,10 +268,10 @@ class SelectedDayUiTest {
                 val first = r.cell(oct21)
                 val second = r.cell(LocalDate.of(2026, 10, 7))
                 r.click(first.center)
-                r.frames(8)
+                r.frames(14)
                 val litFirst = r.bitmap().brightness(first.center.x, first.bottom - 4f)
                 r.click(second.center)
-                r.frames(8)
+                r.frames(14)
                 val after = r.bitmap()
                 val firstNow = after.brightness(first.center.x, first.bottom - 4f)
                 val secondNow = after.brightness(second.center.x, second.bottom - 4f)
@@ -282,7 +285,7 @@ class SelectedDayUiTest {
         }
     }
 
-    @Test fun todayIsTheSelectedDayWhenTheAppOpensAndItIsAlreadyRisenWithItsWhiteLineAndItsLight() {
+    @Test fun todayIsTheSelectedDayWhenTheAppOpensAndItIsAlreadyRisenWithItsLight() {
         withEffect("on") {
             val r = rig()
             try {
@@ -293,6 +296,31 @@ class SelectedDayUiTest {
                 // Already up on the first frame (nothing to animate on opening), with the light inside it.
                 val beside = r.cell(today.plusDays(2))
                 assertTrue(picture.brightness(cell.center.x, cell.bottom - 4f) > picture.brightness(beside.center.x, beside.bottom - 4f) + 60, "today, the day selected when the app opens, is risen with its light inside it")
+            } finally {
+                r.scene.close()
+            }
+        }
+    }
+
+    @Test fun todayKeepsItsWhiteLightWhenAnotherDayIsPressedAndHasNoLineRoundIt() {
+        // 2026-12-09: "remove the white box around the current date ... a permanent white glow, like when you click on different dates".
+        withEffect("on") {
+            val r = rig()
+            try {
+                val cell = r.cell(today)
+                val beside = r.cell(today.plusDays(2))
+                r.click(r.cell(oct21).center)
+                r.frames(14)
+                val picture = r.bitmap()
+                save("selected_day_today_while_another_is_pressed", picture, Rect(cell.left - 70f, cell.top - 40f, cell.right + 70f, cell.bottom + 50f))
+                assertTrue(picture.brightness(cell.center.x, cell.bottom - 4f) > picture.brightness(beside.center.x, beside.bottom - 4f) + 60, "today is still lit with another day pressed")
+                for (dy in 0..3) {
+                    val edge = picture.getColor(cell.center.x.toInt(), (cell.top + dy).toInt())
+                    assertTrue(minOf(edge.ch(16), edge.ch(8), edge.ch(0)) < 130, "no white line along its top (red ${edge.ch(16)}, green ${edge.ch(8)}, blue ${edge.ch(0)} at $dy px)")
+                }
+                val gap = picture.brightness(cell.left - 4f, cell.center.y)
+                val plainGap = picture.brightness(beside.left - 4f, beside.center.y)
+                assertTrue(kotlin.math.abs(gap - plainGap) <= 6, "and nothing glows outside it ($gap against $plainGap beside another day)")
             } finally {
                 r.scene.close()
             }

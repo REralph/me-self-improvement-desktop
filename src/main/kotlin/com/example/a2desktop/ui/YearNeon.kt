@@ -17,14 +17,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -41,6 +42,9 @@ import androidx.compose.ui.unit.dp
 //
 // Reworked the same evening ("I don't like the black line between the habits when there are several — connect the neon together — and take the middle out, make it transparent"): a day with several habits is now ONE tube, its
 // colour running from one habit's to the next's along the way round (no gap, no divider), and the middle of the square is see-through (the first version filled each band with a dim body and a sheen).
+//
+// Filled in again, for good (2026-12-08, "give it more colour ... instead of those two lines in the middle at each side, fill it up all the way; and when it is half, only get it to the half on one side and half the other side, so that
+// even the middle section has the neon effect"): the whole square is now the habit's colour with a light in the middle of it, and the thin lines of 2026-11-30 are gone. Several habits share the square, each lighting its own part.
 
 /** The clear space, in dp, between the tube and the edge of its square — so two days in a row are separate lit tubes, and the glow has a little room. */
 const val YEAR_NEON_EDGE_DP = 1.6f
@@ -70,45 +74,33 @@ const val YEAR_NEON_CORE_WHITENESS = 0.80f
 const val YEAR_NEON_CORNER = 0.28f
 const val YEAR_NEON_CORNER_MAX_DP = 5f
 
-/** How much of a habit's share of the tube the colours of two neighbouring habits blend over, on each side of where they meet (0.35: a third of a share each way), so the tube runs from one colour to the next with no seam. */
-const val YEAR_NEON_BLEND = 0.35f
+/** How much of a habit's share the colours of two neighbouring habits blend over, on each side of where they meet. Short (0.14 of a share each way) so a square of two reads as half and half, while the one still runs into the other with no
+ * seam or dark line. (It was 0.35 while the middle was see-through; across a filled square so wide a blend turned a third of it muddy.) */
+const val YEAR_NEON_BLEND = 0.14f
 
-/** A number's glow: how wide it spreads, as a fraction of the number's own size. */
-const val YEAR_NEON_NUMBER_GLOW = 0.75f
+/** The dark edge round a number, so white writing reads on a lit square of any colour: how wide it spreads (a fraction of the number's own size), how far the habit's colour is taken toward black for it, and how strong it is. */
+const val YEAR_NEON_NUMBER_EDGE = 0.30f
+const val YEAR_NEON_NUMBER_EDGE_DARKNESS = 0.80f
+const val YEAR_NEON_NUMBER_EDGE_ALPHA = 0.95f
 
-/** The very faint wash of the habit's colour over the whole of the see-through middle: its strength, 0 (none) to 1. */
-const val YEAR_NEON_TINT = 0.09f
+/** How much of the habit's colour fills the whole inside of the square, 0 (see-through) to 1 (solid). */
+const val YEAR_NEON_FILL = 0.82f
 
-/** The thin lines standing inside the middle (see [YearMiddle]): how many on each side, how far apart and how far in from the edge to the first (dp), and how bright they are against the tube (0..1). */
-const val YEAR_NEON_LINES_PER_SIDE = 2
-const val YEAR_NEON_LINE_SPACING_DP = 5.5f
-const val YEAR_NEON_LINE_INSET_DP = 5f
-const val YEAR_NEON_LINE_BRIGHTNESS = 0.55f
+/** The light in the middle of each habit's part of the square (the neon "lamp" behind its number): more of its own colour ADDED on top, so the middle glows brighter without turning pale. */
+const val YEAR_NEON_GLOW = 0.42f
 
-/** The light round one of the middle's lines: strokes centred on the line, widest and faintest first — (width in dp, strength). */
-val YEAR_NEON_LINE_HAZE: List<Pair<Float, Float>> = listOf(4.6f to 0.07f, 3.2f to 0.11f, 2.0f to 0.17f)
-
-/** A middle line's tube and its hot hairline (dp, never under one pixel), and the gap between the inside of the tube and the ends of a line (dp). */
-const val YEAR_NEON_LINE_DP = 1.1f
-const val YEAR_NEON_LINE_CORE_DP = 0.6f
-const val YEAR_NEON_LINE_END_GAP_DP = 1.6f
-
-/** How near the middle of a square a line may stand (dp): the room the number takes there — half of two digits at the biggest size, with a little to spare — so a line never runs through a number. */
-const val YEAR_NEON_LINE_CLEAR_DP = 9.5f
+/** How far that light reaches from the middle of its part: sideways as a fraction of the part's width, up and down as a fraction of the square's height. */
+const val YEAR_NEON_GLOW_WIDE = 0.62f
+const val YEAR_NEON_GLOW_TALL = 0.72f
 
 /**
- * What fills the see-through middle of a square besides its number (2026-11-30, "the neon lights are looking good ... in the middle add multiple lines inside each to give it a better neon, or a slight, very transparent shade of the
- * colour"): a very faint [tint] of the habit's colour over the whole middle, and [linesPerSide] thin neon lines standing inside it on each side of the number, [spacingDp] apart, the first [insetDp] in from the edge — like the two
- * lines in the Calendar's day cells. A line is dimmer than the tube ([brightness], with a hot hairline) and takes the colour of the habit(s) at its place along the square (see [yearTubeStops]). Every square of a table is drawn
+ * What is inside a square's tube besides its number: the habit's colour over the whole of it ([fill]) and a light in the middle of each habit's part ([glow]), so that the middle glows like the rim does. Every square of a table is drawn
  * the same way, whatever it holds.
  */
 @Immutable
 class YearMiddle(
-    val tint: Float = YEAR_NEON_TINT,
-    val linesPerSide: Int = YEAR_NEON_LINES_PER_SIDE,
-    val spacingDp: Float = YEAR_NEON_LINE_SPACING_DP,
-    val insetDp: Float = YEAR_NEON_LINE_INSET_DP,
-    val brightness: Float = YEAR_NEON_LINE_BRIGHTNESS,
+    val fill: Float = YEAR_NEON_FILL,
+    val glow: Float = YEAR_NEON_GLOW,
 )
 
 /** One habit's part of a day's square: its colour, and the small number printed in it (null for none). */
@@ -130,9 +122,9 @@ fun yearTubeStops(colors: List<Color>): List<Pair<Float, Color>> {
 }
 
 /**
- * One day's square: ONE neon tube round a see-through middle, in the colour of the habit recorded that day — or, with several, running from one habit's colour to the next along its width with no gap (see [yearTubeStops]); nothing
- * at all if there are none (a day with no habit, or a date that doesn't exist). The habits share the width equally, and each one's [YearBand.number] is printed in white in the middle of its share with a glow in its colour, sized to
- * fit (see [overviewNumberSizeDp], never above [maxNumberDp]).
+ * One day's square: a neon tube filled with the colour of the habit recorded that day — or, with several, half and half (or in thirds), the colour running from one habit's to the next along its width with no gap (see
+ * [yearTubeStops]); nothing at all if there are none (a day with no habit, or a date that doesn't exist). The habits share the width equally, each has a light in the middle of its share, and its [YearBand.number] is printed there in
+ * white with a dark edge, sized to fit (see [overviewNumberSizeDp], never above [maxNumberDp]).
  */
 @Composable
 fun YearNeonSquare(bands: List<YearBand>, modifier: Modifier = Modifier, maxNumberDp: Float = OVERVIEW_NUMBER_MAX_DP, middle: YearMiddle = YearMiddle()) {
@@ -153,8 +145,8 @@ fun YearNeonSquare(bands: List<YearBand>, modifier: Modifier = Modifier, maxNumb
 }
 
 /**
- * Draws one day's tube into the area it is called on ([YEAR_NEON_EDGE_DP] in from the edges): the bloom in the clear space round it, the light falling inwards from it (and nothing in the middle), the tube itself and the white-hot
- * hairline inside it — all in the colours of [colors] laid along the width (see [yearTubeStops]).
+ * Draws one day's square into the area it is called on ([YEAR_NEON_EDGE_DP] in from the edges): the bloom in the clear space round it, the colour filling it, the light falling inwards from the rim and the light in the middle of each
+ * habit's part, then the tube itself and the white-hot hairline inside it — all in the colours of [colors] laid along the width (see [yearTubeStops]).
  */
 internal fun DrawScope.drawNeonTube(colors: List<Color>, middle: YearMiddle = YearMiddle()) {
     val stops = yearTubeStops(colors)
@@ -177,15 +169,15 @@ internal fun DrawScope.drawNeonTube(colors: List<Color>, middle: YearMiddle = Ye
     for ((strokeWidth, strength) in YEAR_NEON_BLOOM) {
         drawRoundRect(brush = plain, topLeft = topLeft, size = area, cornerRadius = radius, alpha = strength, style = Stroke(strokeWidth.dp.toPx()))
     }
-    // The light falling inwards from the tube (the half of each stroke outside the tube is clipped away), then the faint wash of colour and the thin lines of the middle.
+    // Inside the tube: the colour that fills it, the light falling inwards from the rim (the half of each stroke outside the tube is clipped away) and the light in the middle of each habit's part.
     val shape = Path().apply { addRoundRect(RoundRect(Rect(topLeft, area), radius)) }
     val tube = YEAR_NEON_TUBE_DP.dp.toPx()
     clipPath(shape) {
+        if (middle.fill > 0f) drawRoundRect(brush = plain, topLeft = topLeft, size = area, cornerRadius = radius, alpha = middle.fill)
         for ((strokeWidth, strength) in YEAR_NEON_HAZE) {
             drawRoundRect(brush = plain, topLeft = topLeft, size = area, cornerRadius = radius, alpha = strength, style = Stroke(strokeWidth.dp.toPx()))
         }
-        if (middle.tint > 0f) drawRoundRect(brush = plain, topLeft = topLeft, size = area, cornerRadius = radius, alpha = middle.tint)
-        drawMiddleLines(middle, topLeft, area, tube) { whiteness -> brush(whiteness, edge, edge + width) }
+        drawMiddleGlow(middle, colors, topLeft, area)
     }
     // The tube along the edge, and the white-hot hairline inside it.
     val inner = Offset(topLeft.x + tube / 2f, topLeft.y + tube / 2f)
@@ -196,39 +188,29 @@ internal fun DrawScope.drawNeonTube(colors: List<Color>, middle: YearMiddle = Ye
 }
 
 /**
- * Where the lines of [middle] stand in a square [widthDp] wide (the tube's area, edge to edge): dp in from the left edge, [YearMiddle.linesPerSide] of them from [YearMiddle.insetDp], [YearMiddle.spacingDp] apart — the right
- * side mirrors them. None nearer the middle than [YEAR_NEON_LINE_CLEAR_DP] (where the number is), so a narrow square — the phone's, where two bars either side of a digit would only look like a pause button — has none, and
- * only the faint tint. Plain numbers, unit-tested.
+ * The light in the middle of each habit's part of a square (see [YearMiddle.glow]): an oval of the habit's colour added on top of the fill (so it brightens, as light does, instead of covering it), strongest at the centre of the part
+ * and gone before it reaches much beyond it, so two habits side by side stay half and half.
  */
-fun yearLineOffsets(widthDp: Float, middle: YearMiddle): List<Float> =
-    (0 until maxOf(middle.linesPerSide, 0)).map { middle.insetDp + it * middle.spacingDp }.filter { it < widthDp / 2f - YEAR_NEON_LINE_CLEAR_DP }
-
-/**
- * The thin neon lines of [middle] inside a square (positions: see [yearLineOffsets]), each a faint glow, a crisp tube and a white-hot hairline, standing between the inside of the tube ([tubePx] thick) and a little short of its far
- * side. [brushOf] gives the square's colours (0 = the habit's own, 1 = white) laid along its width, so a line is the colour of whichever habit is at its place.
- */
-private fun DrawScope.drawMiddleLines(middle: YearMiddle, topLeft: Offset, area: Size, tubePx: Float, brushOf: (Float) -> Brush) {
-    if (middle.brightness <= 0f) return
-    val margin = tubePx + YEAR_NEON_LINE_END_GAP_DP.dp.toPx()
-    val top = topLeft.y + margin
-    val bottom = topLeft.y + area.height - margin
-    if (bottom - top < 4.dp.toPx()) return
-    val centre = topLeft.x + area.width / 2f
-    val lefts = yearLineOffsets(area.width / density, middle).map { topLeft.x + it.dp.toPx() }
-    if (lefts.isEmpty()) return
-    val plain = brushOf(0f)
-    val tube = brushOf(YEAR_NEON_TUBE_WHITENESS)
-    val core = brushOf(YEAR_NEON_CORE_WHITENESS)
-    for (left in lefts) for (x in listOf(left, 2f * centre - left)) {
-        for ((strokeWidth, strength) in YEAR_NEON_LINE_HAZE) {
-            drawLine(plain, Offset(x, top), Offset(x, bottom), strokeWidth = strokeWidth.dp.toPx(), cap = StrokeCap.Round, alpha = strength * middle.brightness)
-        }
-        drawLine(tube, Offset(x, top), Offset(x, bottom), strokeWidth = YEAR_NEON_LINE_DP.dp.toPx(), cap = StrokeCap.Round, alpha = middle.brightness)
-        drawLine(core, Offset(x, top), Offset(x, bottom), strokeWidth = maxOf(YEAR_NEON_LINE_CORE_DP.dp.toPx(), 1f), cap = StrokeCap.Round, alpha = minOf(1f, middle.brightness + 0.4f))
+private fun DrawScope.drawMiddleGlow(middle: YearMiddle, colors: List<Color>, topLeft: Offset, area: Size) {
+    if (middle.glow <= 0f) return
+    val part = area.width / colors.size
+    val tall = area.height * YEAR_NEON_GLOW_TALL
+    val wide = part * YEAR_NEON_GLOW_WIDE
+    colors.forEachIndexed { i, color ->
+        val centre = Offset(topLeft.x + part * (i + 0.5f), topLeft.y + area.height / 2f)
+        val light = Brush.radialGradient(
+            0f to color.copy(alpha = middle.glow),
+            0.5f to color.copy(alpha = middle.glow * 0.55f),
+            1f to color.copy(alpha = 0f),
+            center = centre,
+            radius = tall,
+        )
+        // Drawn as a circle and stretched sideways into an oval that suits the part's shape.
+        scale(scaleX = wide / tall, scaleY = 1f, pivot = centre) { drawCircle(brush = light, radius = tall, center = centre, blendMode = BlendMode.Plus) }
     }
 }
 
-/** A band's number: white, bold, in the middle, with a glow in the band's colour; sized to fit the band so it never spills (see [overviewNumberSizeDp]). */
+/** A band's number: white, bold, in the middle, with a dark edge of the band's colour so it reads on the lit square; sized to fit the band so it never spills (see [overviewNumberSizeDp]). */
 @Composable
 private fun YearNeonNumber(value: Int, color: Color, maxNumberDp: Float) {
     val text = value.toString()
@@ -236,20 +218,15 @@ private fun YearNeonNumber(value: Int, color: Color, maxNumberDp: Float) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.Center) {
         val sizeDp = overviewNumberSizeDp(maxWidth.value, maxHeight.value, text.length, maxNumberDp)
         val size = with(density) { sizeDp.dp.toSp() }
-        Text(
-            text = text,
-            color = Color.White,
-            style = TextStyle(
-                fontSize = size,
-                lineHeight = size,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
-                shadow = Shadow(color = lerp(color, Color.White, 0.15f), offset = Offset.Zero, blurRadius = with(density) { (sizeDp * YEAR_NEON_NUMBER_GLOW).dp.toPx() }),
-            ),
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Clip,
+        val style = TextStyle(
+            fontSize = size,
+            lineHeight = size,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+            shadow = Shadow(color = lerp(color, Color.Black, YEAR_NEON_NUMBER_EDGE_DARKNESS).copy(alpha = YEAR_NEON_NUMBER_EDGE_ALPHA), offset = Offset.Zero, blurRadius = with(density) { (sizeDp * YEAR_NEON_NUMBER_EDGE).dp.toPx() }),
         )
+        // Written twice, one on the other: a single dark edge is too faint to lift white writing off a light colour.
+        repeat(2) { Text(text = text, color = Color.White, style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) }
     }
 }

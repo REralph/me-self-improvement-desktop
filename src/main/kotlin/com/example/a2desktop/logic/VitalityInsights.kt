@@ -25,12 +25,15 @@ val DEFAULT_DOSE_POINTS: Map<String, Int> = mapOf(
     "Omega-3" to 3,
     "L-Theanine + Lemon Balm" to 2,
     "Amino acids" to 2,
-    "Clove" to FALLBACK_DOSE_POINTS, // the chewed clove and the garlic are supplements of their own now (2026-11-29): worth what they were as hand-added ones, until changed on the card
-    "Garlic" to FALLBACK_DOSE_POINTS,
+    "Clove and black pepper" to FALLBACK_DOSE_POINTS, // the chewed clove (with black pepper since 2026-12-17) and the garlic are supplements of their own now (2026-11-29): worth what they were as hand-added ones, until changed on the card
+    "Chopped garlic and honey" to FALLBACK_DOSE_POINTS,
 )
 
-/** The points the dose called [name] is worth: the user's own value for it ([custom]), else its default, else [FALLBACK_DOSE_POINTS]. Never below 0 or above [MAX_DOSE_POINTS]. */
-fun dosePointsOf(name: String, custom: Map<String, Int>): Int = (custom[name] ?: DEFAULT_DOSE_POINTS[name] ?: FALLBACK_DOSE_POINTS).coerceIn(0, MAX_DOSE_POINTS)
+/** Supplements renamed since a value could first be given to them, the name now to the name then: a value given under the old name still counts. */
+val RENAMED_DOSES: Map<String, String> = mapOf("Chopped garlic and honey" to "Garlic", "Clove and black pepper" to "Clove") // 2026-12-14, 2026-12-17
+
+/** The points the dose called [name] is worth: the user's own value for it ([custom], under this name or the one it had before), else its default, else [FALLBACK_DOSE_POINTS]. Never below 0 or above [MAX_DOSE_POINTS]. */
+fun dosePointsOf(name: String, custom: Map<String, Int>): Int = (custom[name] ?: RENAMED_DOSES[name]?.let { custom[it] } ?: DEFAULT_DOSE_POINTS[name] ?: FALLBACK_DOSE_POINTS).coerceIn(0, MAX_DOSE_POINTS)
 
 // ---- the trend and the coach line ----
 
@@ -171,16 +174,16 @@ private val NOTES = listOf(
         "Around training.", "Take it away from medicines and the zinc tablet.", supplementEffect("amino acids"),
     ),
     SupplementNote(
-        "clove", "A whole clove bud chewed slowly in the evening; the eugenol in it numbs the gums and freshens the breath.",
-        "Traditional use: there is little modern research on chewing cloves for health.",
-        "Eugenol can slow blood clotting — ask a pharmacist first if you take a blood thinner. Keep to whole cloves: clove oil and large amounts of powder can harm the liver.",
+        "clove", "A whole clove bud chewed slowly in the evening, together with black pepper; the eugenol in the clove numbs the gums and freshens the breath, and the pepper adds its own heat.",
+        "Traditional use: there is little modern research on chewing cloves or black pepper for health.",
+        "Eugenol can slow blood clotting — ask a pharmacist first if you take a blood thinner. Black pepper's piperine can raise how much of some medicines the body takes in. Keep to whole cloves: clove oil and large amounts of powder can harm the liver.",
         "In the evening, after food.", "Blood-thinning medicines.", supplementEffect("clove"),
     ),
     SupplementNote(
-        "garlic", "Raw garlic, chopped and left to stand so its allicin forms — a food with a long use for the heart.",
+        "garlic", "Raw garlic, chopped and left to stand so its allicin forms, taken with honey — a food with a long use for the heart.",
         "Small effects on blood pressure and cholesterol in trials (mostly of supplements); no good evidence that it prevents colds.",
-        "It can upset the stomach and cause heartburn, and it thins the blood a little — mention it before an operation if you eat a lot.",
-        "In the evening, with food; chop it and let it stand about ten minutes first.", "Blood-thinning medicines.", supplementEffect("garlic"),
+        "It can upset the stomach and cause heartburn, and it thins the blood a little — mention it before an operation if you eat a lot. The honey is mostly sugar.",
+        "In the evening, with food; chop it, let it stand about ten minutes, then add the honey.", "Blood-thinning medicines.", supplementEffect("garlic"),
     ),
     SupplementNote(
         "wellman", "A multivitamin and mineral tablet covering many small gaps.",
@@ -236,7 +239,7 @@ fun insightsOf(days: List<DayVitality>, gymKnown: Boolean): List<String> {
         } else if (gym == 0) {
             out += "No gym recorded in the last 7 days."
         }
-        val habits = days.takeLast(14).sumOf { it.badHabits.size }
+        val habits = days.takeLast(14).sumOf { day -> day.badHabits.count { (day.habitPoints[it] ?: -BAD_HABIT_DAMAGE) < 0 } }
         if (habits >= 3) out += "$habits bad habits logged in the last 14 days (each costs $BAD_HABIT_DAMAGE points a day)."
     }
     out += "Sleep, food and running aren't recorded here, so nothing is said about them."

@@ -12,6 +12,10 @@ import com.example.a2desktop.link.CareChange
 import com.example.a2desktop.link.LINK_FEATURE_ADDED_SUPPLEMENTS
 import com.example.a2desktop.link.LINK_FEATURE_BEGUN_SUPPLEMENTS
 import com.example.a2desktop.link.LINK_FEATURE_CARE_STAMPS
+import com.example.a2desktop.link.LINK_FEATURE_HABIT_BREAKS
+import com.example.a2desktop.link.LINK_OP_HABIT_BREAK
+import com.example.a2desktop.link.LinkCareCommand
+import com.example.a2desktop.link.LINK_FEATURE_SKIN_SHARED
 import com.example.a2desktop.link.DeleteEventChange
 import com.example.a2desktop.link.DeleteTaskChange
 import com.example.a2desktop.link.LinkCare
@@ -23,6 +27,12 @@ import com.example.a2desktop.link.UpdateTaskChange
 import com.example.a2desktop.link.LinkSnapshot
 import com.example.a2desktop.logic.CareState
 import com.example.a2desktop.logic.CopyDataInput
+import com.example.a2desktop.logic.CountHabit
+import com.example.a2desktop.logic.CountRow
+import com.example.a2desktop.logic.countRows
+import com.example.a2desktop.logic.RotationHabit
+import com.example.a2desktop.logic.rotationHabitNote
+import com.example.a2desktop.logic.withRotationNote
 import com.example.a2desktop.logic.computeHabitStreaks
 import com.example.a2desktop.logic.currentHabitStreakLength
 import com.example.a2desktop.logic.habitDisplayLine
@@ -30,6 +40,7 @@ import com.example.a2desktop.logic.habitsOnDate
 import com.example.a2desktop.logic.WorkSchedule
 import com.example.a2desktop.logic.buildWorkSchedule
 import com.example.a2desktop.logic.careDayOf
+import com.example.a2desktop.logic.lastNightOf
 import com.example.a2desktop.logic.streakConflictingIds
 import com.example.a2desktop.logic.totalForPeriod
 import com.example.a2desktop.model.CalendarEvent
@@ -74,12 +85,20 @@ class DesktopStore(today: LocalDate = LocalDate.now(), careToday: LocalDate = to
         private set
 
     /**
-     * The day the Supplements and the Skin care count as "today" (2026-11-28): the same as [today] except from midnight to 03:00, when the evening still going is the day before's
-     * (see [careDayOf]) — so what is ticked then lands on that day, and the cards move on to the new one by themselves at 03:00. The app sets it from the clock as it opens and every few seconds after
+     * The day the Supplements and the Skin care count as "today" (2026-11-28): since 2026-12-21 the same as [today] (the care day begins at midnight, see [careDayOf]; it lagged until 03:00 before, so the evening still going
+     * stayed the day before's, and the hour in CareDay.kt can put that back) — so the cards, the date at the top and what is ticked all move on to the new day at 00:00. The app sets it from the clock as it opens and every few seconds after
      * ([refreshToday]); a store made with just a date (the tests) keeps the two the same.
      */
     var careToday by mutableStateOf(careToday)
         private set
+
+    /** The day just left while it still feels like today, or null (see [lastNightOf]): its cell on the Calendar keeps a fainter white light until 6 a.m., or until ME is closed (the PC turned off). */
+    var lastNight by mutableStateOf<LocalDate?>(null)
+        private set
+
+    /** The clock the first time [refreshToday] was called: when this run of ME began. */
+    private var runningSince: LocalDateTime? = null
+
     var habits by mutableStateOf<List<Habit>>(emptyList())
         private set
     /** Habits actually RECORDED per date (never includes the derived streak days). */
@@ -104,6 +123,13 @@ class DesktopStore(today: LocalDate = LocalDate.now(), careToday: LocalDate = to
     var phoneFeatures by mutableStateOf<List<String>>(emptyList())
         private set
 
+    /** The breaks the phone holds for habits, by habit id, in days, with the ones waiting to be sent over them (see [VitalityStore.breaksWith]). */
+    var habitBreaks by mutableStateOf<Map<Long, Int>>(emptyMap())
+        private set
+
+    /** Whether the phone keeps the breaks, so one chosen here can be given to it. */
+    val phoneKeepsHabitBreaks: Boolean get() = LINK_FEATURE_HABIT_BREAKS in phoneFeatures
+
     /** Whether the phone keeps when each thing in the care record last changed, so it can be told when a waiting change was made. */
     val phoneStampsCare: Boolean get() = LINK_FEATURE_CARE_STAMPS in phoneFeatures
 
@@ -112,6 +138,9 @@ class DesktopStore(today: LocalDate = LocalDate.now(), careToday: LocalDate = to
 
     /** Whether the phone keeps the supplements added with the + button in its care record (see [LINK_FEATURE_ADDED_SUPPLEMENTS]), so this PC's list and the phone's are one. */
     val phoneKeepsAddedSupplements: Boolean get() = LINK_FEATURE_ADDED_SUPPLEMENTS in phoneFeatures
+
+    /** Whether the phone keeps the skin products taken off the list and the town for the UV (see [LINK_FEATURE_SKIN_SHARED]). */
+    val phoneSharesSkin: Boolean get() = LINK_FEATURE_SKIN_SHARED in phoneFeatures
 
     /** When the user works — the start/end times the phone shares from their Fourth Better app. */
     var workSchedule by mutableStateOf(WorkSchedule.EMPTY)
@@ -151,6 +180,7 @@ class DesktopStore(today: LocalDate = LocalDate.now(), careToday: LocalDate = to
             dateOfBirth = null
             care = null
             phoneFeatures = emptyList()
+            habitBreaks = emptyMap()
             workSchedule = WorkSchedule.EMPTY
             source = DataSource.NONE
             deviceName = null
@@ -158,12 +188,15 @@ class DesktopStore(today: LocalDate = LocalDate.now(), careToday: LocalDate = to
         }
     }
 
-    /** Moves [today] and [careToday] on to what the clock says ([now]; the real clock unless a test passes one). */
+    /** Moves [today], [careToday] and [lastNight] on to what the clock says ([now]; the real clock unless a test passes one). */
     fun refreshToday(now: LocalDateTime = LocalDateTime.now()) {
+        val since = runningSince ?: now.also { runningSince = it }
         val date = now.toLocalDate()
         if (date != today) today = date
         val care = careDayOf(now)
         if (care != careToday) careToday = care
+        val night = lastNightOf(now, since)
+        if (night != lastNight) lastNight = night
     }
 
     val streakHabit: Habit? get() = habits.firstOrNull { it.isStreak }
@@ -237,6 +270,7 @@ class DesktopStore(today: LocalDate = LocalDate.now(), careToday: LocalDate = to
             workSchedule = buildWorkSchedule(snapshot.workShifts, snapshot.workCoveredDays)
             care = snapshot.care
             phoneFeatures = snapshot.features
+            habitBreaks = snapshot.habitBreaks
             source = if (fromPhone) DataSource.PHONE else DataSource.SAMPLE
             deviceName = if (fromPhone) snapshot.deviceName else null
             snapshotTakenMillis = if (fromPhone) snapshot.generatedAtMillis else null
@@ -277,6 +311,16 @@ class DesktopStore(today: LocalDate = LocalDate.now(), careToday: LocalDate = to
     fun applyCare(record: LinkCare) {
         if (source != DataSource.PHONE) return
         care = record
+    }
+
+    /** The breaks among [commands] that were given to the phone (or are waiting to be): shown at once. */
+    fun applyBreaks(commands: List<LinkCareCommand>) {
+        if (source != DataSource.PHONE) return
+        for (command in commands) {
+            if (command.op != LINK_OP_HABIT_BREAK) continue
+            val id = command.name?.toLongOrNull() ?: continue
+            habitBreaks = habitBreaks + (id to (command.count ?: 0))
+        }
     }
 
     /**
@@ -326,7 +370,10 @@ class DesktopStore(today: LocalDate = LocalDate.now(), careToday: LocalDate = to
                 }
                 is DeleteTaskChange -> upcoming.removeAll { it.id == "task-${change.request.id}" }
                 // A skin-care or supplements change waiting for the phone is made on the phone's record as shown here, in order.
-                is CareChange -> care = care?.let { CareState.fromWire(it).apply(change.request.commands).toWire() }
+                is CareChange -> {
+                    care = care?.let { CareState.fromWire(it).apply(change.request.commands).toWire() }
+                    applyBreaks(change.request.commands)
+                }
                 is SetHabitChange -> {
                     val date = LocalDate.ofEpochDay(change.request.dateEpochDay)
                     val now = logs[date].orEmpty()
@@ -404,7 +451,27 @@ class DesktopStore(today: LocalDate = LocalDate.now(), careToday: LocalDate = to
         sessions = sessions.toList(),
     )
 
-    fun infoLines(): List<InfoLine> {
+    /** The habits as the rotation reads them (see [com.example.a2desktop.logic.rotationBoard]). */
+    fun rotationHabits(): List<RotationHabit> = habits.map { RotationHabit(it.id, it.name, it.emoji, it.colorArgb, it.isStreak) }
+
+    /** The lines of the counts box at the top of the Vitality card (see [countRows]); [trained] are the days a workout was saved, [rotationLimits] the limits chosen in the Vitality settings. */
+    fun vitalityCounts(trained: Set<LocalDate>, rotationLimits: Map<String, Int> = emptyMap(), breaks: Map<Long, Int> = emptyMap()): List<CountRow> {
+        val streak = streakHabit
+        var streakDays = 0
+        if (streak != null) {
+            val derived = derivedByDate()
+            val conflicting = habits.streakConflictingIds(streak.id)
+            streakDays = currentHabitStreakLength(computeHabitStreaks(derived, streak.id, conflicting), derived, streak.id, conflicting)
+        }
+        val rows = habits.sortedWith(compareBy({ it.sortOrder }, { it.id })).map { CountHabit(it.id, it.name, it.emoji, it.isStreak, it.showInInformation, HabitDisplayValue.TOTAL in it.displayValues, it.totalPeriodMonths) }
+        return countRows(today, rows, recordedDatesPerHabit(), streakDays, trained, rotationLimits, breaks = breaks)
+    }
+
+    /**
+     * Each habit's line in the Habits section, as the phone writes it. A habit of the rotation (2026-12-07) says where it is in the rotation — this month's days against its limit, or which month is its next — where a
+     * day-count goal would be; [rotationLimits] are the limits chosen in the Vitality settings.
+     */
+    fun infoLines(rotationLimits: Map<String, Int> = emptyMap()): List<InfoLine> {
         val derived = derivedByDate()
         val streak = streakHabit
         val streakHabitDays = if (streak == null) emptyList() else derived.filter { (d, ids) -> streak.id in ids && !d.isAfter(today) }.keys.sorted()
@@ -419,22 +486,21 @@ class DesktopStore(today: LocalDate = LocalDate.now(), careToday: LocalDate = to
                 } else {
                     0
                 }
-                InfoLine(
-                    habit,
-                    habitDisplayLine(
-                        emoji = habit.emoji,
-                        displayValues = habit.displayValues,
-                        goalDurationDays = habit.goalDurationDays,
-                        goalStartMode = habit.goalStartMode,
-                        goalStartDateEpochDay = habit.goalStartDateEpochDay,
-                        goalCompletionDateEpochDay = habit.goalCompletionDateEpochDay,
-                        streakDays = streak,
-                        lastDate = recorded.maxOrNull(),
-                        total = totalForPeriod(recorded, today, habit.totalPeriodMonths),
-                        totalPeriodMonths = habit.totalPeriodMonths,
-                        today = today,
-                    ),
+                val note = rotationHabitNote(RotationHabit(habit.id, habit.name, habit.emoji, habit.colorArgb, habit.isStreak), today, mapOf(habit.id to recorded), rotationLimits)
+                val line = habitDisplayLine(
+                    emoji = habit.emoji,
+                    displayValues = if (note == null) habit.displayValues else habit.displayValues - HabitDisplayValue.GOAL_PROGRESS,
+                    goalDurationDays = habit.goalDurationDays,
+                    goalStartMode = habit.goalStartMode,
+                    goalStartDateEpochDay = habit.goalStartDateEpochDay,
+                    goalCompletionDateEpochDay = habit.goalCompletionDateEpochDay,
+                    streakDays = streak,
+                    lastDate = recorded.maxOrNull(),
+                    total = totalForPeriod(recorded, today, habit.totalPeriodMonths),
+                    totalPeriodMonths = habit.totalPeriodMonths,
+                    today = today,
                 )
+                InfoLine(habit, withRotationNote(line, habit.emoji, note))
             }
     }
 }

@@ -2,7 +2,6 @@ package com.example.a2desktop.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -91,17 +90,21 @@ private val lifeDateFmt = DateTimeFormatter.ofPattern("d MMM yyyy")
 private const val BASE_CELL = 20f
 private const val BASE_LABEL = 44f
 private const val BASE_GAP = 24f
-private val LIFE_LAYOUTS = listOf(2, 4) // how many blocks stand side by side
+/** The page shows the first [SHORT_LIFE_YEARS] years until its button asks for all [LIFE_YEARS] (2026-12-13: "up to 40 years old, and then maybe I can press another button to extend it to 80"). */
+internal const val SHORT_LIFE_YEARS = 40
+
+/** How many blocks can stand side by side for a grid of [years] rows. */
+private fun layoutsFor(years: Int): List<Int> = if (years < LIFE_YEARS) listOf(1, 2, 4) else listOf(2, 4)
 private fun baseWidth(blocks: Int) = blocks * (BASE_LABEL + MONTHS_PER_YEAR * BASE_CELL) + (blocks - 1) * BASE_GAP
-private fun baseHeight(blocks: Int) = (LIFE_YEARS / blocks) * BASE_CELL
+private fun baseHeight(blocks: Int, years: Int) = (years / blocks) * BASE_CELL
 
 /** Below this zoom the squares and labels would be too small to read, so the grid stops shrinking
  * and the area scrolls instead (only really happens in a very short window). */
 internal const val LIFE_MIN_ZOOM = 0.65f
 private const val LIFE_MAX_ZOOM = 4f
 
-private fun zoomFor(blocks: Int, availableWidthDp: Float, availableHeightDp: Float): Float =
-    minOf(availableWidthDp / baseWidth(blocks), availableHeightDp / baseHeight(blocks)).coerceAtMost(LIFE_MAX_ZOOM)
+private fun zoomFor(blocks: Int, availableWidthDp: Float, availableHeightDp: Float, years: Int): Float =
+    minOf(availableWidthDp / baseWidth(blocks), availableHeightDp / baseHeight(blocks, years)).coerceAtMost(LIFE_MAX_ZOOM)
 
 /**
  * How far to zoom the grid so that it fills the space it is given (dp) without overflowing either
@@ -110,38 +113,49 @@ private fun zoomFor(blocks: Int, availableWidthDp: Float, availableHeightDp: Flo
  * picture keeps its shape — whichever of width or height is tighter decides. Of the two layouts
  * ([lifeGridBlocks]) the one that allows the bigger zoom is used.
  */
-internal fun lifeGridZoom(availableWidthDp: Float, availableHeightDp: Float): Float =
-    LIFE_LAYOUTS.maxOf { zoomFor(it, availableWidthDp, availableHeightDp) }
+internal fun lifeGridZoom(availableWidthDp: Float, availableHeightDp: Float, years: Int = LIFE_YEARS): Float =
+    layoutsFor(years).maxOf { zoomFor(it, availableWidthDp, availableHeightDp, years) }
 
 /**
  * How many blocks of years stand side by side: 2 (ages 0–39 | 40–79) or 4 (0–19 | 20–39 | 40–59 | 60–79), whichever gives the bigger
  * squares. When even the best doesn't reach [LIFE_MIN_ZOOM] the grid scrolls instead, and then it is always the narrower two-block one.
  */
-internal fun lifeGridBlocks(availableWidthDp: Float, availableHeightDp: Float): Int {
-    val best = LIFE_LAYOUTS.maxByOrNull { zoomFor(it, availableWidthDp, availableHeightDp) } ?: 2
-    return if (zoomFor(best, availableWidthDp, availableHeightDp) >= LIFE_MIN_ZOOM) best else 2
+internal fun lifeGridBlocks(availableWidthDp: Float, availableHeightDp: Float, years: Int = LIFE_YEARS): Int {
+    val best = layoutsFor(years).maxByOrNull { zoomFor(it, availableWidthDp, availableHeightDp, years) } ?: 2
+    return if (zoomFor(best, availableWidthDp, availableHeightDp, years) >= LIFE_MIN_ZOOM) best else layoutsFor(years).first()
 }
 
 /**
- * The background behind a season's months: a deep tint of the season's own colour (winter ice-blue, spring green, summer gold, autumn
- * rust), dark enough that the neon squares stay the brightest thing on the page. Each is 20% darker than it first was (2026-11-18:
- * "brightness 20% lower"): the first colours were 1E4478, 1F6138, 7A6210 and 80381A.
+ * A month still ahead is a square of its season's colour (winter blue, spring green, summer gold, autumn rust), **toned down**: soft and flat, with no neon and no white in it
+ * (2026-12-15: "the seasons of the color is a bit bright and it's neon... remove the white and only keep it with the tone color representing the remaining squares").
  */
-internal fun seasonTint(season: Season): Color = when (season) {
-    Season.WINTER -> Color(0xFF183660)
-    Season.SPRING -> Color(0xFF194E2D)
-    Season.SUMMER -> Color(0xFF624E0D)
-    Season.AUTUMN -> Color(0xFF662D15)
+internal fun seasonTone(season: Season): Color = when (season) {
+    Season.WINTER -> Color(0xFF3A5478)
+    Season.SPRING -> Color(0xFF376A4A)
+    Season.SUMMER -> Color(0xFF7A6A32)
+    Season.AUTUMN -> Color(0xFF7E4830)
 }
 
-/** The white of a white neon tube: very slightly cool, like the red one is slightly pink. */
-internal val NeonWhite = Color(0xFFE4EEFF)
+/** The band behind a season's months: the same colour again, very dark, so that the squares stand on it quietly. */
+internal fun seasonTint(season: Season): Color = when (season) {
+    Season.WINTER -> Color(0xFF0D1624)
+    Season.SPRING -> Color(0xFF0D1E15)
+    Season.SUMMER -> Color(0xFF221D0B)
+    Season.AUTUMN -> Color(0xFF24130D)
+}
 
 /**
- * Life in Months — the phone's page 0.21. The 80 rows (one per year of age) split into side-by-side blocks
- * ([lifeGridBlocks]) so the whole life fits one screen without scrolling. Every month is a neon square — red
- * and solid once it is done, a white outline while it is still ahead — sitting on a background coloured by
- * the season that month falls in. The grid zooms with the window ([lifeGridZoom]): drag the window bigger and
+ * The red of the months that are done, toned down from the app's brightest neon red (2026-12-15): a deep red tube with a soft glow of the same red, and along the middle of the
+ * tube a lighter red — never pink or white.
+ */
+internal val LifeRed = Color(0xFFC51F2D)
+internal val LifeRedLight = Color(0xFFE4525A)
+
+/**
+ * Life in Months — the phone's page 0.21. The rows (one per year of age: the first 40 until the button asks for all 80) split into side-by-side blocks
+ * ([lifeGridBlocks]) so the whole life fits one screen without scrolling. Every month is a square — a red
+ * neon one once it is done, a flat one in its season's toned colour while it is still ahead — sitting on a very
+ * dark band of that season's colour. The grid zooms with the window ([lifeGridZoom]): drag the window bigger and
  * the squares, rows and age labels grow to fill the page; make it smaller and they shrink with it. The date of
  * birth is never assumed: the page asks for it, exactly like the phone.
  */
@@ -150,9 +164,21 @@ fun LifePage(store: DesktopStore) {
     val dob = store.dateOfBirth
     var editing by remember { mutableStateOf(dob == null) }
     var selectedIndex by remember { mutableStateOf<Int?>(null) }
+    // The first 40 years until the button asks for all 80.
+    var whole by remember { mutableStateOf(false) }
+    val years = if (whole) LIFE_YEARS else SHORT_LIFE_YEARS
+    val span = years * MONTHS_PER_YEAR
 
     Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        PageHeader("Life in Months", "An 80-year life as 960 monthly squares", modifier = Modifier.devRef("5.1", "Page header")) {
+        PageHeader("Life in Months", if (whole) "An 80-year life as 960 monthly squares" else "The first 40 years as 480 monthly squares", modifier = Modifier.devRef("5.1", "Page header")) {
+            if (dob != null) {
+                GlassButton(
+                    if (whole) "Show to 40" else "Extend to 80",
+                    lit = whole,
+                    modifier = Modifier.devRef("5.7", "Show to 40 or 80"),
+                    onClick = { whole = !whole; selectedIndex = null },
+                )
+            }
             if (dob != null && !editing && !store.readOnly) TextButton(onClick = { editing = true }) { Text("Change date of birth") }
         }
         if (store.readOnly && dob == null) {
@@ -178,14 +204,16 @@ fun LifePage(store: DesktopStore) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth().devRef("5.3", "Summary tiles")) {
                 StatTile("${progress.ageYears}y ${progress.ageMonths}m", "Age", Modifier.weight(1f))
                 StatTile(progress.monthsLived.toString(), "Months lived", Modifier.weight(1f))
-                StatTile(progress.monthsRemaining.toString(), "Months remaining", Modifier.weight(1f))
-                StatTile(String.format(Locale.getDefault(), "%.1f%%", progress.percent), "Progress", Modifier.weight(1f))
+                // What is left, and how far along, of the years on show.
+                StatTile((span - progress.monthsLived).coerceAtLeast(0).toString(), if (whole) "Months remaining" else "Months to 40", Modifier.weight(1f))
+                StatTile(String.format(Locale.getDefault(), "%.1f%%", progress.monthsLived.coerceAtMost(span) * 100.0 / span), "Progress", Modifier.weight(1f))
             }
             DetailLine(dob, progress, selectedIndex)
             LifeGrid(
                 dob = dob,
                 progress = progress,
                 selectedIndex = selectedIndex,
+                years = years,
                 modifier = Modifier.weight(1f).fillMaxWidth().devRef("5.5", "Life grid"),
                 onSelect = { selectedIndex = if (selectedIndex == it) null else it },
             )
@@ -195,12 +223,12 @@ fun LifePage(store: DesktopStore) {
 
 /** The blocks of the life, zoomed to fill whatever space the page leaves for them. */
 @Composable
-private fun LifeGrid(dob: LocalDate, progress: LifeProgress, selectedIndex: Int?, modifier: Modifier, onSelect: (Int) -> Unit) {
+private fun LifeGrid(dob: LocalDate, progress: LifeProgress, selectedIndex: Int?, years: Int, modifier: Modifier, onSelect: (Int) -> Unit) {
     // The season of every month, worked out once per date of birth rather than on every redraw.
     val seasons = remember(dob) { Array(LIFE_MONTHS) { lifeMonthSeason(dob, it) } }
     BoxWithConstraints(modifier = modifier) {
-        val fit = lifeGridZoom(maxWidth.value, maxHeight.value)
-        val blocks = lifeGridBlocks(maxWidth.value, maxHeight.value)
+        val fit = lifeGridZoom(maxWidth.value, maxHeight.value, years)
+        val blocks = lifeGridBlocks(maxWidth.value, maxHeight.value, years)
         val zoom = fit.coerceAtLeast(LIFE_MIN_ZOOM)
         val gap = (BASE_GAP * zoom).dp
         if (fit >= LIFE_MIN_ZOOM) {
@@ -208,11 +236,11 @@ private fun LifeGrid(dob: LocalDate, progress: LifeProgress, selectedIndex: Int?
                 modifier = Modifier.fillMaxSize(),
                 horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
-            ) { LifeBlocks(blocks, seasons, progress, selectedIndex, zoom, onSelect) }
+            ) { LifeBlocks(blocks, years, seasons, progress, selectedIndex, zoom, onSelect) }
         } else {
             ScrollColumn(modifier = Modifier.fillMaxSize()) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)) {
-                    LifeBlocks(blocks, seasons, progress, selectedIndex, zoom, onSelect)
+                    LifeBlocks(blocks, years, seasons, progress, selectedIndex, zoom, onSelect)
                 }
             }
         }
@@ -220,8 +248,8 @@ private fun LifeGrid(dob: LocalDate, progress: LifeProgress, selectedIndex: Int?
 }
 
 @Composable
-private fun LifeBlocks(blocks: Int, seasons: Array<Season>, progress: LifeProgress, selectedIndex: Int?, zoom: Float, onSelect: (Int) -> Unit) {
-    val years = LIFE_YEARS / blocks
+private fun LifeBlocks(blocks: Int, shownYears: Int, seasons: Array<Season>, progress: LifeProgress, selectedIndex: Int?, zoom: Float, onSelect: (Int) -> Unit) {
+    val years = shownYears / blocks
     repeat(blocks) { LifeBlock(it * years, years, seasons, progress, selectedIndex, zoom, onSelect) }
 }
 
@@ -279,18 +307,13 @@ private fun DetailLine(dob: LocalDate, progress: LifeProgress, selectedIndex: In
     }
 }
 
-/** What each background colour means: a small swatch and the name of each season. */
+/** What each colour means: a small swatch (the colour a month still ahead is) and the name of each season. */
 @Composable
 private fun SeasonKey(modifier: Modifier = Modifier) {
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Season.entries.forEach { season ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                val tint = seasonTint(season)
-                Box(
-                    Modifier.size(12.dp)
-                        .background(tint, RoundedCornerShape(3.dp))
-                        .border(1.dp, lerp(tint, Color.White, 0.35f), RoundedCornerShape(3.dp)),
-                )
+                Box(Modifier.size(12.dp).background(seasonTone(season), RoundedCornerShape(3.dp)))
                 Text(season.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -311,9 +334,9 @@ private fun glowPaint(color: Color, strokeWidth: Float, blur: Float): Paint = Pa
 
 /**
  * [years] rows of 12 monthly squares starting at age [firstYear], with an "Age N" label per row,
- * everything sized by [zoom]. Each square is a neon tube: red and solid once the month is completed, a
- * white outline while it is still ahead, a red outline with a faint red fill for the month in progress —
- * each with its own glow. Behind them runs a band per season ([seasons]: the season of each month),
+ * everything sized by [zoom]. A completed month is a red neon frame, the month in progress a red outline with
+ * a faint red fill (both with a red glow), and a month still ahead a flat square in its season's toned colour.
+ * Behind them runs a band per season ([seasons]: the season of each month),
  * filling the gaps between the squares and the space round them. Every fifth year (age 5, 10 … 75) is
  * marked in green, as on the phone: its label, and a line running across the months at the top of the row —
  * the point where that many years are done. Marks already reached are solid, marks still ahead are
@@ -380,7 +403,7 @@ internal const val LIFE_SQUARE_FRACTION = 0.70f
 /** How much of the red tube of a completed month is frame: its thickness as a share of the square's side. What is inside it is a see-through window. */
 internal const val LIFE_RING_FRACTION = 0.22f
 
-/** How dark the middle of a month still ahead or in progress is made (black over the season's colour, so almost none of the colour shows). */
+/** How dark the middle of the month in progress is made (black over the season's colour, so almost none of the colour shows). */
 internal const val LIFE_MIDDLE_DARKNESS = 0.70f
 
 /** How dark the see-through window in a completed month is (black over what is behind the grid — the page's stars show through the rest). */
@@ -416,21 +439,21 @@ private val spiralPath: Path by lazy {
     }
 }
 
-/** A small spiral of [LIFE_SPIRAL_ARMS] arms of red neon round a bright core, filling a circle of [radius] px about [center]. */
+/** A small spiral of [LIFE_SPIRAL_ARMS] arms of red round a lighter red core, filling a circle of [radius] px about [center]. */
 private fun DrawScope.drawSpiral(center: Offset, radius: Float) {
     val width = max(0.9f, radius * 0.13f)
     withTransform({ translate(center.x, center.y); scale(radius, radius, Offset.Zero) }) {
-        drawPath(spiralPath, lerp(NeonRed, NeonCore, 0.35f), style = Stroke(width = width / radius, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(spiralPath, lerp(LifeRed, LifeRedLight, 0.6f), style = Stroke(width = width / radius, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
-    drawCircle(NeonCore.copy(alpha = 0.90f), radius = width, center = center)
+    drawCircle(LifeRedLight, radius = width, center = center)
 }
 
 /**
  * Draws one block of the grid into the canvas it is called on: [years] rows of 12 month slots (the canvas is 12 slots wide, [years] tall)
  * for the ages from [firstYear]. In order: the season bands (none behind the completed months, so a red square stands on
- * nothing but black and the page's stars), every square's glow, the green five-year lines, then the squares themselves and the ring round
+ * nothing but black and the page's stars), the red squares' glows, the green five-year lines, then the squares themselves and the ring round
  * the [selectedIndex] one. A completed month is a red neon frame round a see-through blackish window with a small four-armed spiral in it, like a
- * starry black hole; a month still ahead is a white outline round a blackish middle (almost none of the season's colour shows through); the month in
+ * starry black hole; a month still ahead is a flat square of its season's toned colour ([seasonTone]: no glow, no white); the month in
  * progress is a red outline round a blackish middle with a faint red fill. [ink] is the line-thickness factor that grows a little with the zoom.
  */
 internal fun DrawScope.drawLifeBlock(
@@ -472,13 +495,12 @@ internal fun DrawScope.drawLifeBlock(
             start = end + 1
         }
     }
-    // 2. The glows, all of them before any square so a neighbour's halo never washes over a square's body: a wide faint haze and
-    // a tight bright one round every square — red for a completed month, white for one still ahead, a stronger red for this month.
+    // 2. The glows, all of them before any square so a neighbour's halo never washes over a square's body: a wide soft haze and
+    // a tighter one round every red square — a gentle one for a completed month, a stronger one for this month. The months still ahead have none.
     drawIntoCanvas { canvas ->
         val glows = listOf(
-            glowPaint(NeonRed.copy(alpha = 0.42f), side * 0.34f, pitch * 0.20f), glowPaint(NeonRed.copy(alpha = 0.80f), side * 0.14f, pitch * 0.07f),
-            glowPaint(NeonWhite.copy(alpha = 0.20f), side * 0.34f, pitch * 0.20f), glowPaint(NeonWhite.copy(alpha = 0.55f), side * 0.14f, pitch * 0.07f),
-            glowPaint(NeonRed.copy(alpha = 0.75f), side * 0.46f, pitch * 0.26f), glowPaint(NeonRed.copy(alpha = 1f), side * 0.18f, pitch * 0.09f),
+            glowPaint(LifeRed.copy(alpha = 0.34f), side * 0.36f, pitch * 0.23f), glowPaint(LifeRed.copy(alpha = 0.52f), side * 0.12f, pitch * 0.08f),
+            glowPaint(LifeRed.copy(alpha = 0.60f), side * 0.46f, pitch * 0.26f), glowPaint(LifeRed.copy(alpha = 0.90f), side * 0.16f, pitch * 0.09f),
         )
         try {
             for (row in 0 until years) {
@@ -487,8 +509,8 @@ internal fun DrawScope.drawLifeBlock(
                     if (index >= LIFE_MONTHS) continue
                     val pair = when (lifeMonthState(index, progress)) {
                         LifeMonthState.COMPLETED -> 0
-                        LifeMonthState.FUTURE -> 2
-                        LifeMonthState.CURRENT -> 4
+                        LifeMonthState.CURRENT -> 2
+                        LifeMonthState.FUTURE -> continue
                     }
                     val square = RRect.makeXYWH(cell * column + inset + (cell - pitch) / 2f, rowSize * row + inset + (rowSize - pitch) / 2f, side, side, corner)
                     canvas.nativeCanvas.drawRRect(square, glows[pair])
@@ -520,24 +542,21 @@ internal fun DrawScope.drawLifeBlock(
             val topLeft = Offset(cell * column + inset + (cell - pitch) / 2f, rowSize * row + inset + (rowSize - pitch) / 2f)
             when (lifeMonthState(index, progress)) {
                 LifeMonthState.COMPLETED -> {
-                    // A red neon frame round a see-through blackish window, a small spiral in the window.
+                    // A red neon frame round a see-through blackish window, a small spiral in the window: the tube, then its lighter red along the middle of it.
                     val ring = side * LIFE_RING_FRACTION
-                    drawRoundRect(NeonRed.copy(alpha = 0.82f), topLeft + Offset(ring / 2f, ring / 2f), Size(side - ring, side - ring), CornerRadius(corner), style = Stroke(ring))
-                    drawRoundRect(NeonCore.copy(alpha = 0.60f), topLeft + Offset(rimInner / 2f, rimInner / 2f), Size(side - rimInner, side - rimInner), CornerRadius(corner), style = Stroke(rimInner))
+                    val tube = Offset(ring / 2f, ring / 2f)
+                    drawRoundRect(LifeRed, topLeft + tube, Size(side - ring, side - ring), CornerRadius(corner), style = Stroke(ring))
+                    drawRoundRect(LifeRedLight.copy(alpha = 0.75f), topLeft + tube, Size(side - ring, side - ring), CornerRadius(corner), style = Stroke(rimInner))
                     drawRoundRect(Color.Black.copy(alpha = LIFE_WINDOW_DARKNESS), topLeft + Offset(ring, ring), Size(side - 2 * ring, side - 2 * ring), CornerRadius((corner - ring / 2f).coerceAtLeast(0f)))
                     drawSpiral(Offset(topLeft.x + side / 2f, topLeft.y + side / 2f), (side / 2f - ring) * 0.88f)
                 }
                 LifeMonthState.CURRENT -> {
                     drawRoundRect(Color.Black.copy(alpha = LIFE_MIDDLE_DARKNESS), topLeft, squareSize, radius)
-                    drawRoundRect(NeonRed.copy(alpha = 0.38f), topLeft, squareSize, radius)
-                    drawRoundRect(NeonRed, topLeft + Offset(rimOuter * 0.65f, rimOuter * 0.65f), Size(side - rimOuter * 1.3f, side - rimOuter * 1.3f), CornerRadius(corner), style = Stroke(rimOuter * 1.3f))
-                    drawRoundRect(NeonCore, topLeft + Offset(rimOuter * 0.65f, rimOuter * 0.65f), Size(side - rimOuter * 1.3f, side - rimOuter * 1.3f), CornerRadius(corner), style = Stroke(rimInner))
+                    drawRoundRect(LifeRed.copy(alpha = 0.38f), topLeft, squareSize, radius)
+                    drawRoundRect(LifeRed, topLeft + Offset(rimOuter * 0.65f, rimOuter * 0.65f), Size(side - rimOuter * 1.3f, side - rimOuter * 1.3f), CornerRadius(corner), style = Stroke(rimOuter * 1.3f))
+                    drawRoundRect(LifeRedLight, topLeft + Offset(rimOuter * 0.65f, rimOuter * 0.65f), Size(side - rimOuter * 1.3f, side - rimOuter * 1.3f), CornerRadius(corner), style = Stroke(rimInner))
                 }
-                LifeMonthState.FUTURE -> {
-                    drawRoundRect(Color.Black.copy(alpha = LIFE_MIDDLE_DARKNESS), topLeft, squareSize, radius)
-                    drawRoundRect(NeonWhite.copy(alpha = 0.90f), topLeft + Offset(rimOuter / 2f, rimOuter / 2f), Size(side - rimOuter, side - rimOuter), CornerRadius(corner), style = Stroke(rimOuter))
-                    drawRoundRect(Color.White, topLeft + Offset(rimOuter / 2f, rimOuter / 2f), Size(side - rimOuter, side - rimOuter), CornerRadius(corner), style = Stroke(rimInner))
-                }
+                LifeMonthState.FUTURE -> drawRoundRect(seasonTone(seasons[index]), topLeft, squareSize, radius)
             }
             if (index == selectedIndex) {
                 val ring = max(inset * 0.8f, 1.5.dp.toPx())

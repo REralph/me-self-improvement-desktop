@@ -11,10 +11,10 @@ import java.util.concurrent.TimeUnit
 /** One IPv4 network this PC is on: its own [address] and how many leading bits are the network ([prefixLength]). */
 data class LocalSubnet(val address: String, val prefixLength: Int)
 
-/** What a Mimi phone answers to `GET /v1/ping`: [keyId] is the fingerprint of its pairing key (null from an older phone app). */
+/** What a ME phone answers to `GET /v1/ping`: [keyId] is the fingerprint of its pairing key (null from an older phone app). */
 class PingReply(val keyId: String?)
 
-/** A Mimi phone found on the network. */
+/** A ME phone found on the network. */
 class FoundPhone(val address: LinkAddress, val keyId: String?)
 
 /** This PC's networks, as far as finding the phone is concerned. */
@@ -65,7 +65,7 @@ object LocalNetworks {
     private fun toText(value: Int) = "${value ushr 24 and 255}.${value ushr 16 and 255}.${value ushr 8 and 255}.${value and 255}"
 }
 
-/** Asks one address whether a Mimi phone is listening there. Pure sockets, no HTTP library: quick to give up on an address nobody answers. */
+/** Asks one address whether a ME phone is listening there. Pure sockets, no HTTP library: quick to give up on an address nobody answers. */
 object PhonePing {
     private val APP = Regex(""""app"\s*:\s*"a2"""")
     private val KID = Regex(""""kid"\s*:\s*"([0-9a-f]{16})"""")
@@ -88,7 +88,7 @@ object PhonePing {
 
 /**
  * Finds the phone on the home network when its address has changed (a router gives out addresses that can change), by asking every host
- * of this PC's own network(s) whether a Mimi phone is listening. Only the phone's own port is tried on most hosts; every port the phone
+ * of this PC's own network(s) whether a ME phone is listening. Only the phone's own port is tried on most hosts; every port the phone
  * may have moved to is tried on [firstHosts] (where it was last seen). The answer needs no key, so nothing secret is sent to any
  * device; [FoundPhone.keyId] says whose phone it is.
  */

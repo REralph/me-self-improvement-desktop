@@ -81,8 +81,14 @@ internal data class DevGroup(val id: String, val name: String, val bounds: Rect,
     val isSection: Boolean get() = window || id.count { it == '.' } <= 1
 }
 
-/** Whether developer mode is on, and the groups currently on screen. */
-class DevMode {
+/** How long Reference mode stays on before it switches itself off (2026-12-13: 10 seconds). */
+const val REFERENCE_AUTO_OFF_MILLIS = 10_000L
+
+/** [REFERENCE_AUTO_OFF_MILLIS], or 0 (it stays on) in the tests, whose build sets `a2desktop.refOff` to `off`. */
+private fun referenceAutoOffDefault(): Long = if (System.getProperty("a2desktop.refOff") == "off") 0L else REFERENCE_AUTO_OFF_MILLIS
+
+/** Whether developer mode is on, and the groups currently on screen. [autoOffMillis]: how long it stays on (0: until switched off). */
+class DevMode(val autoOffMillis: Long = referenceAutoOffDefault()) {
     var enabled by mutableStateOf(false)
 
     internal val groups = mutableStateMapOf<String, DevGroup>()
@@ -93,6 +99,11 @@ class DevMode {
     fun toggle() {
         enabled = !enabled
         if (!enabled) groups.clear()
+    }
+
+    /** Switches it off (it does this by itself after [autoOffMillis]). */
+    fun off() {
+        if (enabled) toggle()
     }
 
     /** The groups that get a label: the sections (see [DevGroup.isSection]). */
@@ -306,7 +317,7 @@ internal fun DevOverlay(dev: DevMode, clipboard: ClipboardAccess) {
 
 /**
  * "Start with Windows" (PC0.7, 2026-11-26; 0.6 is a retired number): a row of the SETTINGS drop-down ([SettingsDropdown], opened by the ⚙ at the far right of the top bar — it was a switch in the bar itself until
- * 2026-11-26). On (it is on until switched off), Mimi opens by itself when the user signs in to Windows; off, it doesn't. Greyed out when this copy of the app is not the installed one (it can't register itself
+ * 2026-11-26). On (it is on until switched off), ME opens by itself when the user signs in to Windows; off, it doesn't. Greyed out when this copy of the app is not the installed one (it can't register itself
  * then). Pressing the switch (PC0.7.1) chooses at once and changes Windows' start list in the background.
  */
 @Composable
@@ -317,7 +328,7 @@ internal fun StartupRow(startup: com.example.a2desktop.data.StartupLaunch) {
         Column(modifier = Modifier.weight(1f)) {
             Text("Start with Windows", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (startup.enabled && startup.available) colors.primary else colors.onSurface)
             Text(
-                if (startup.available) "Opens Mimi when you sign in to Windows" else "Only the installed copy can do this",
+                if (startup.available) "Opens ME when you sign in to Windows" else "Only the installed copy can do this",
                 fontSize = 10.sp,
                 color = colors.onSurfaceVariant,
             )
@@ -341,6 +352,13 @@ internal fun StartupRow(startup: com.example.a2desktop.data.StartupLaunch) {
 @Composable
 internal fun DevToggle(dev: DevMode, clipboard: ClipboardAccess) {
     val colors = MaterialTheme.colorScheme
+    // It switches itself off a few seconds after it was switched on, so the numbers never stay over the page.
+    LaunchedEffect(dev.enabled) {
+        if (dev.enabled && dev.autoOffMillis > 0L) {
+            delay(dev.autoOffMillis)
+            dev.off()
+        }
+    }
     Row(
         modifier = Modifier.devRef("0.2", "Reference mode button"),
         verticalAlignment = Alignment.CenterVertically,

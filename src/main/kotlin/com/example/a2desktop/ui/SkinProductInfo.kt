@@ -36,6 +36,11 @@ internal val ownedProducts = listOf(
         "Fine in the morning too, but your mornings stay light.",
     ),
     OwnedProduct(
+        Product.ARBUTIN, "A", ArbutinColor, "The Ordinary Alpha Arbutin 2% + HA", "Brightening serum for dark spots and uneven tone",
+        "Evenings, on serum nights — it takes its turn with the niacinamide and the Vitamin C (in the plan from 21 December 2026). Never on an exfoliating night, and the night after a serum night is blank.",
+        "It is water-based, so it goes on before the moisturiser. New to your skin: patch test first and follow the bottle's directions.",
+    ),
+    OwnedProduct(
         Product.MOISTURISER, "M", RestColor, "CeraVe Moisturising Cream", "Moisturiser",
         "The last step on every evening that has something on — and the only thing in your light morning. Rest nights are left blank; add it then only if your skin feels dry.",
         "",

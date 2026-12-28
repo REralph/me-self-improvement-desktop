@@ -4,13 +4,13 @@ import java.time.LocalDate
 import java.util.Locale
 
 // Supplements the user adds with the + button on the Supplements card, on top of the built-in ten (Supplements.kt, shared with the phone).
-// They live on this PC only. Each one is taken every day from the day it was added, split into one to three doses a day at times of day Mimi
+// They live on this PC only. Each one is taken every day from the day it was added, split into one to three doses a day at times of day ME
 // works out; each dose has its own tick. What is in them counts in the safety check together with the built-in tablets. Plain data and plain
 // functions, unit-tested. General information, not medical advice.
 
 /**
  * One thing inside an added supplement and how much of it is taken a DAY, in the ingredient's own unit ([Ingredient.baseUnit]). [ingredient] is
- * null for something Mimi has no limit for: then [amountText] is what the user typed, shown as it is and never counted.
+ * null for something ME has no limit for: then [amountText] is what the user typed, shown as it is and never counted.
  */
 data class CustomContent(val ingredient: Ingredient?, val label: String, val daily: Double, val amountText: String = "")
 
@@ -60,7 +60,7 @@ enum class SupplementProduct(
     val contents: List<Pair<Ingredient, Double>>,
     /** What the "!" popup's "Your dose" says about how it is taken and what is counted. */
     val directions: String,
-    /** The time of day it always goes at, for one that isn't about a nutrient (the clove ones); null = Mimi works it out around the other tablets. */
+    /** The time of day it always goes at, for one that isn't about a nutrient (the clove ones); null = ME works it out around the other tablets. */
     val slot: Slot? = null,
 ) {
     /**
@@ -94,15 +94,15 @@ enum class SupplementProduct(
     ),
 
     /**
-     * Whole cloves left in a glass of cold water overnight and drunk in the morning (the user's own home routine, 2026-11-24). It has no ingredient Mimi
+     * Whole cloves left in a glass of cold water overnight and drunk in the morning (the user's own home routine, 2026-11-24). It has no ingredient ME
      * knows, so nothing is counted in the safety check; its time of day is fixed ([slot]) rather than worked out. The user said they can take up to three
-     * cloves a day in all, shared with [CLOVE_CHEWED] — Mimi doesn't set a number for either.
+     * cloves a day in all, shared with [CLOVE_CHEWED] — ME doesn't set a number for either.
      */
     CLOVE_WATER(
         "Clove water — whole cloves left in cold water overnight, drunk in the morning", "Clove water",
         emptyList(),
-        "Cold water with whole cloves, left overnight and drunk in the morning. Up to three cloves a day in all (the figure you gave Mimi), shared with the chewed clove " +
-            "in the evening. Nothing is counted in the safety check — Mimi has no limit for cloves.",
+        "Cold water with whole cloves, left overnight and drunk in the morning. Up to three cloves a day in all (the figure you gave), shared with the chewed clove " +
+            "in the evening. Nothing is counted in the safety check — there is no limit here for cloves.",
         Slot.MORNING,
     ),
 
@@ -110,20 +110,20 @@ enum class SupplementProduct(
     CLOVE_CHEWED(
         "Clove — a whole clove chewed in the evening", "Clove",
         emptyList(),
-        "A whole clove chewed slowly in the evening, part of the same up to three cloves a day (the figure you gave Mimi) as the clove water. " +
-            "Nothing is counted in the safety check — Mimi has no limit for cloves.",
+        "A whole clove chewed slowly in the evening, part of the same up to three cloves a day (the figure you gave) as the clove water. " +
+            "Nothing is counted in the safety check — there is no limit here for cloves.",
         Slot.EVENING,
     ),
 
     /**
      * Chopped raw garlic, its OWN evening row (2026-11-26). It was first written into the creatine's "taken with" line (2026-11-24); the user then said it belongs on its
-     * own in the evening, not inside the morning shot. No ingredient Mimi knows, so nothing is counted in the safety check, and no amount is set.
+     * own in the evening, not inside the morning shot. No ingredient ME knows, so nothing is counted in the safety check, and no amount is set.
      */
     CHOPPED_GARLIC(
         "Garlic — raw garlic, chopped and left to stand, taken in the evening", "Garlic",
         emptyList(),
-        "Raw garlic, chopped and left to stand for about ten minutes, taken in the evening. Mimi sets no amount for it: take what you normally do. " +
-            "Nothing is counted in the safety check — Mimi has no limit for garlic.",
+        "Raw garlic, chopped and left to stand for about ten minutes, taken in the evening. No amount is set for it: take what you normally do. " +
+            "Nothing is counted in the safety check — there is no limit here for garlic.",
         Slot.EVENING,
     ),
 
@@ -131,8 +131,8 @@ enum class SupplementProduct(
     CAYENNE_POWDER(
         "Cayenne powder — a pinch of cayenne pepper, taken in the evening", "Cayenne powder",
         emptyList(),
-        "A pinch of cayenne powder in the evening. Mimi sets no amount for it: start with a pinch and go by how it sits. " +
-            "Nothing is counted in the safety check — Mimi has no limit for cayenne.",
+        "A pinch of cayenne powder in the evening. No amount is set for it: start with a pinch and go by how it sits. " +
+            "Nothing is counted in the safety check — there is no limit here for cayenne.",
         Slot.EVENING,
     ),
     ;
@@ -211,10 +211,10 @@ enum class NoteLevel { INFO, CAUTION, OVER }
 
 data class PreviewNote(val level: NoteLevel, val text: String)
 
-/** What Mimi works out for something about to be added: how it is split over the day, when each dose goes, and how the day's total sits against its limit. */
+/** What is worked out for something about to be added: how it is split over the day, when each dose goes, and how the day's total sits against its limit. */
 data class SupplementPreview(
     val ingredient: Ingredient?,
-    /** The daily amount in the ingredient's own unit (0 for a product or something Mimi doesn't know). */
+    /** The daily amount in the ingredient's own unit (0 for a product or something ME doesn't know). */
     val daily: Double,
     val doses: Int,
     val plan: SlotPlan,
@@ -225,7 +225,7 @@ data class SupplementPreview(
 )
 
 /**
- * The calculation behind the + button. [ingredient] is what is being added (null for something Mimi doesn't know, or a [product]); [daily] the
+ * The calculation behind the + button. [ingredient] is what is being added (null for something ME doesn't know, or a [product]); [daily] the
  * amount a day in its own unit; [wantedDoses] how many doses a day the user chose (null = work it out: one, or more if the amount is over the most
  * worth taking at once); [wantedSlot] the time of day the user chose for a single dose (null = work it out). [others] are the supplements already
  * added and [todayLines] the built-in tablets for [date] (see [dosesOn]), which the total is checked against and the times are planned around.

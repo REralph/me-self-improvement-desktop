@@ -69,8 +69,8 @@ class VitalityTest {
         assertEquals(100 - BAD_HABIT_DAMAGE + GYM_POWER_UP, day(taken = 10, bad = listOf("x"), gym = true).score, "the gym wins some of it back")
     }
 
-    @Test fun aScoreNeverGoesOutsideZeroToOneHundred() {
-        assertEquals(100, day(taken = 10, gym = true).score, "a full day plus the gym is still 100")
+    @Test fun aScoreStopsAtNoughtAndOnlyWhatGoesOnTopPassesAHundred() {
+        assertEquals(110, day(taken = 10, gym = true).score, "a full day, and the gym on top of it")
         assertEquals(0, day(taken = 1, missed = 9, bad = listOf("a", "b", "c", "d")).score, "and a bad one stops at 0")
     }
 
@@ -266,7 +266,7 @@ class VitalityTest {
     @Test fun aDayIsDescribedLineByLine() {
         val full = dayVitality(yesterday, today, doses(taken = 8, missed = 2).mapIndexed { i, d -> if (d.state == DoseState.NOT_TAKEN) DoseOutcome(if (i == 8) "Zinc" else "Omega-3", d.state) else d }, listOf("🍕 Takeaway"), gym = true)
         assertEquals(
-            listOf("Tue 24 Nov · 75 points", "💊 8 of 10 taken · +80 of 100", "Missed: Zinc, Omega-3", "Bad habits: 🍕 Takeaway (−$BAD_HABIT_DAMAGE each)", "⚡ Power-up: gym (+$GYM_POWER_UP)"),
+            listOf("Tue 24 Nov · 75 points", "💊 8 of 10 taken · +80 of 100", "Missed: Zinc, Omega-3", "Bad habits: 🍕 (−$BAD_HABIT_DAMAGE each)", "⚡ Power-up: gym (+$GYM_POWER_UP)"),
             describeDay(full, today),
         )
         assertEquals(listOf("Wed 25 Nov · today · 20 points so far · 80 still to earn", "💊 2 of 10 taken so far · 8 to go · +20 of 100"), describeDay(day(date = today, taken = 2, planned = 8), today), "today says what has been banked so far, and what can still be earned")
