@@ -10,7 +10,7 @@
 scheduler, a to-do list, a gym log and a dream recorder on one calendar, and turns each day into a score.
 
 This is the **Windows** app. It syncs over home Wi-Fi with [ME for Android](https://github.com/REralph/me-self-improvement-android).
-There is also an [iPhone version](https://github.com/REralph/me-self-improvement-ios).
+An iPhone version is on its way.
 
 ![The calendar: things to do, habits, tonight's skin care and today's vitamins on the left, the month in the middle, the Vitality score on the right](docs/screenshots/calendar.png)
 
